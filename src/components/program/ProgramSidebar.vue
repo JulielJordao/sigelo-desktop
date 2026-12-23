@@ -13,8 +13,10 @@ import ModalSelectPreset from '../presets/modalSelectPreset.vue';
 import SearchSongModal from '../songs/SearchSongModal.vue';   // ajuste o caminho se necessário
 import AddBibleModal from '../bible/AddBibleModal.vue';        // ajuste o caminho se necessário
 
-import { useSongCacheStore } from '../../stores/songCacheStore';
 import { emit as tauriEmit } from '@tauri-apps/api/event';
+import { open as openDialog, message } from '@tauri-apps/plugin-dialog';
+import { useRemoteControlStore } from '../../stores/remoteControlStore';
+import { useBibleStore } from '../../stores/useBibleStore';
 
 import MediaPreviewModal from '../media/MediaPreviewModal.vue';
 import { useStatusPresentationStore } from '../../stores/statusPresentationStore';
@@ -27,7 +29,8 @@ const configStore = useConfigStore();
 const showMediaPreview = ref(false);
 const mediaPreviewFile = ref<any>(null)
 
-const songCacheStore = useSongCacheStore();
+const remoteStore = useRemoteControlStore();
+const bibleStore = useBibleStore();
 
 const programStore = useProgramStore();
 const eventStore = useEventStore();
@@ -44,7 +47,9 @@ const shownPrograms = computed(() =>
 );
 
 const currentPresetForItem = computed(() =>
-    programStore.currentProgram?.items.find(i => i.id === presetItemId.value)?.presetId ?? null
+    presetForProgram.value === 'song' ? programStore.currentProgram?.presetId ?? null
+        : presetForProgram.value === 'bible' ? programStore.currentProgram?.biblePresetId ?? null
+        : programStore.currentProgram?.items.find(i => i.id === presetItemId.value)?.presetId ?? null
 );
 
 // ===== diálogos =====
@@ -65,6 +70,8 @@ const mediaEditItemId = ref<string | null>(null);
 const bibleEditItemId = ref<string | null>(null);
 const bibleEditText = ref('');
 const presetItemId = ref<string | null>(null);
+// o seletor de tema está escolhendo um tema da programação (o das músicas ou o da Bíblia)
+const presetForProgram = ref<'song' | 'bible' | null>(null);
 
 // ===== criar / editar programação =====
 const dialogMode = ref<'create' | 'edit'>('create');
@@ -174,6 +181,24 @@ const onAddBible = (payload: {
         origin: payload.origin,
     });
 
+// ===== PDF =====
+const addingPdf = ref(false);
+/** Escolhe um PDF no computador (o arquivo é copiado para a pasta do Sigelo). */
+const choosePdf = async (itemId: string | null = null) => {
+    const selected = await openDialog({ multiple: false, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (!selected || typeof selected !== 'string') return;
+    addingPdf.value = true;
+    try {
+        if (itemId) await programStore.replacePdf(itemId, selected);
+        else await programStore.addPdf(selected);
+    } catch (e) {
+        console.error('Erro ao adicionar o PDF:', e);
+        await message('Não foi possível adicionar o PDF.', { title: 'Programação', kind: 'error' });
+    } finally {
+        addingPdf.value = false;
+    }
+};
+
 // ===== EDITAR item (item 2) =====
 const onEditItem = async (item: ProgramItem) => {
     if (item.type === 'song') {
@@ -182,6 +207,8 @@ const onEditItem = async (item: ProgramItem) => {
     } else if (item.type === 'media') {
         mediaEditItemId.value = item.id;
         showMediaPicker.value = true;
+    } else if (item.type === 'pdf') {
+        await choosePdf(item.id);
     } else if (item.type === 'bible') {
         bibleEditItemId.value = item.id;
         bibleEditText.value = item.payload?.text || '';
@@ -196,13 +223,31 @@ const saveBibleEdit = () => {
 
 // ===== PRESET por música (item 3) =====
 const openPresetPicker = (item: ProgramItem) => {
+    presetForProgram.value = null;
     presetItemId.value = item.id;
     showPresetPicker.value = true;
 };
+/** Tema da programação para as músicas ou para a Bíblia (itens sem tema próprio). */
+const openProgramPresetPicker = (kind: 'song' | 'bible') => {
+    presetForProgram.value = kind;
+    presetItemId.value = null;
+    showPresetPicker.value = true;
+};
 const choosePreset = (presetId: string | null) => {
-    if (presetItemId.value) programStore.setItemPreset(presetItemId.value, presetId);
+    if (presetForProgram.value) {
+        if (programStore.currentProgram) programStore.setProgramPreset(programStore.currentProgram._id, presetId, presetForProgram.value);
+    } else if (presetItemId.value) {
+        programStore.setItemPreset(presetItemId.value, presetId);
+    }
     showPresetPicker.value = false;
     presetItemId.value = null;
+    presetForProgram.value = null;
+};
+/** Aplica na Bíblia o tema que vale para o item (o dele ou o da programação). */
+const applyBibleTheme = (item: ProgramItem) => {
+    const presetId = programStore.themeForItem(item, programStore.currentProgram);
+    const preset = presetId ? (presentationStore.presets || []).find((p: any) => p.id === presetId) : null;
+    if (preset) bibleStore.applyTheme(preset);
 };
 const presetName = (id?: string | null) =>
     (presentationStore.presets || []).find((p: any) => p.id === id)?.name || '';
@@ -212,19 +257,28 @@ const presentItem = async (item: ProgramItem) => {
         // Garante que o item tenha o _id
         if(!item.payload?._id) item.payload._id = item.payload?.id;
 
-        // Garante que a payload tenha os arquivos (online busca da API, offline do cache)
-        await songCacheStore.getFilesFromSongs([item.payload]);
-
+        // A letra vem do computador quando já está salva; os arquivos só são buscados se precisar
         // Carrega a letra e monta o customSong (dispara o preview)
         await musicStore.setCustomSong(item.payload);
 
         // Item 3: aplica o tema DEPOIS de carregar, senão o watcher de rawLyric
-        // (savedPresetBySong) sobrescreve o tema do item
-        if (item.presetId) presentationStore.applyPreset(item.presetId);
+        // (savedPresetBySong) sobrescreve o tema do item. Sem tema próprio, vale o da programação.
+        const tema = programStore.themeForItem(item, programStore.currentProgram);
+        if (tema) presentationStore.applyPreset(tema);
     } else if (item.type === 'media') {
         mediaPreviewFile.value = item.payload;
         showMediaPreview.value = true;
+    } else if (item.type === 'pdf') {
+        // abre no apresentador de PDF (escolhe a página e projeta por lá)
+        const data = await programStore.readPdfItem(item);
+        if (!data) {
+            await message('O arquivo deste PDF não foi encontrado. Use "Editar" para escolher o arquivo de novo.',
+                { title: 'Programação', kind: 'warning' });
+            return;
+        }
+        await remoteStore.openPdfData(data, item.payload?.name || item.title, false);
     } else if (item.type === 'bible') {
+        applyBibleTheme(item);
         const r = item.payload?.ref || {};
         tauriEmit('open-bible', {
             book: r.book,
@@ -343,7 +397,7 @@ const shortDate = (d: string | Date) =>
 const timeLabel = (d: string | Date) =>
     new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const typeColor = (t: ProgramItem['type']) =>
-    t === 'song' ? 'primary' : t === 'media' ? 'deep-purple' : 'teal';
+    t === 'song' ? 'primary' : t === 'media' ? 'deep-purple' : t === 'pdf' ? 'red-darken-1' : 'teal';
 
 onMounted(async () => {
     await programStore.loadPrograms();
@@ -468,6 +522,33 @@ onMounted(async () => {
                             </div>
                         </div>
 
+                        <!-- temas da programação: os itens sem tema próprio usam o do tipo deles -->
+                        <div class="mb-3 px-3 py-1 bg-white rounded-lg border-sm">
+                            <div class="d-flex align-center ga-2 py-1">
+                                <v-icon size="small" color="primary">mdi-music-note</v-icon>
+                                <span class="text-body-2 font-weight-medium text-no-wrap">Tema das músicas</span>
+                                <v-spacer></v-spacer>
+                                <v-chip size="small" :color="programStore.currentProgram.presetId ? 'deep-purple' : 'grey'"
+                                    variant="tonal" class="cursor-pointer text-truncate" style="max-width: 60%;"
+                                    append-icon="mdi-chevron-down" @click="openProgramPresetPicker('song')"
+                                    title="Vale para as músicas sem tema próprio (o tema fixado na música e o automático por tag vêm antes)">
+                                    {{ presetName(programStore.currentProgram.presetId) || 'Nenhum' }}
+                                </v-chip>
+                            </div>
+                            <v-divider></v-divider>
+                            <div class="d-flex align-center ga-2 py-1">
+                                <v-icon size="small" color="teal-darken-1">mdi-book-open-page-variant</v-icon>
+                                <span class="text-body-2 font-weight-medium text-no-wrap">Tema da Bíblia</span>
+                                <v-spacer></v-spacer>
+                                <v-chip size="small" :color="programStore.currentProgram.biblePresetId ? 'deep-purple' : 'grey'"
+                                    variant="tonal" class="cursor-pointer text-truncate" style="max-width: 60%;"
+                                    append-icon="mdi-chevron-down" @click="openProgramPresetPicker('bible')"
+                                    title="Vale para as passagens bíblicas sem tema próprio">
+                                    {{ presetName(programStore.currentProgram.biblePresetId) || 'Nenhum' }}
+                                </v-chip>
+                            </div>
+                        </div>
+
                         <div class="d-flex ga-2 mb-3 flex-wrap">
                             <v-btn size="small" color="primary" variant="flat" class="text-none flex-grow-1"
                                 prepend-icon="mdi-music-note-plus" @click="openAddSong">Música</v-btn>
@@ -475,6 +556,8 @@ onMounted(async () => {
                                 prepend-icon="mdi-image-plus" @click="openMediaPicker">Mídia</v-btn>
                             <v-btn size="small" color="teal-darken-1" variant="flat" class="text-none flex-grow-1"
                                 prepend-icon="mdi-book-plus" @click="showBibleModal = true">Bíblia</v-btn>
+                            <v-btn size="small" color="red-darken-1" variant="flat" class="text-none flex-grow-1"
+                                prepend-icon="mdi-file-pdf-box" :loading="addingPdf" @click="choosePdf()">PDF</v-btn>
                         </div>
 
                         <v-card v-if="programStore.currentProgram.items.length > 0" class="border-sm rounded-lg"
@@ -499,8 +582,8 @@ onMounted(async () => {
                                         <v-list-item-subtitle class="text-caption text-truncate">{{ item.subtitle
                                             }}</v-list-item-subtitle>
 
-                                        <!-- tema (preset) da música — item 3 -->
-                                        <div v-if="item.type === 'song' && item.presetId" class="mt-1">
+                                        <!-- tema (preset) próprio da música ou da passagem -->
+                                        <div v-if="(item.type === 'song' || item.type === 'bible') && item.presetId" class="mt-1">
                                             <v-chip size="x-small" color="deep-purple" variant="tonal"
                                                 prepend-icon="mdi-palette" class="cursor-pointer"
                                                 @click.stop="openPresetPicker(item)">{{ presetName(item.presetId)
@@ -525,11 +608,11 @@ onMounted(async () => {
                                                         variant="text" color="grey"></v-btn>
                                                 </template>
                                                 <v-list density="compact" nav>
-                                                    <v-list-item v-if="item.type === 'song'"
+                                                    <v-list-item v-if="item.type === 'song' || item.type === 'bible'"
                                                         @click="openPresetPicker(item)" prepend-icon="mdi-palette"
-                                                        title="Tema da música"></v-list-item>
+                                                        :title="item.type === 'song' ? 'Tema da música' : 'Tema da passagem'"></v-list-item>
                                                     <v-list-item @click="onEditItem(item)" prepend-icon="mdi-pencil"
-                                                        title="Editar"></v-list-item>
+                                                        :title="item.type === 'pdf' ? 'Trocar arquivo' : 'Editar'"></v-list-item>
                                                     <v-divider></v-divider>
                                                     <v-list-item :disabled="index === 0"
                                                         @click="programStore.moveItem(index, index - 1)"
@@ -552,8 +635,8 @@ onMounted(async () => {
 
                         <div v-else class="text-center pa-6 bg-white rounded-lg border-sm border-dashed">
                             <v-icon size="40" color="grey-lighten-2" class="mb-2">mdi-playlist-plus</v-icon>
-                            <p class="text-caption text-grey-darken-1">Programação vazia. Adicione músicas, mídias ou
-                                passagens acima.</p>
+                            <p class="text-caption text-grey-darken-1">Programação vazia. Adicione músicas, mídias,
+                                passagens ou PDFs acima.</p>
                         </div>
                     </div>
                 </v-slide-y-transition>
@@ -647,7 +730,7 @@ onMounted(async () => {
                             hide-details inset class="flex-grow-0"></v-switch>
                     </div>
                     <v-list v-if="importableEvents.length > 0" class="border rounded-lg" density="compact"
-                        style="max-height: 380px; overflow-y: auto;">
+                        style="max-height: min(380px, 50vh); overflow-y: auto;">
                         <v-list-item v-for="ev in importableEvents" :key="ev._id" @click="doImportEvent(ev)"
                             :disabled="importing" hover class="cursor-pointer">
                             <template v-slot:prepend><v-avatar color="primary" size="36" variant="tonal"

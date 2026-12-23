@@ -194,7 +194,9 @@ const creditsPosition = computed(() => props.design.authorCreditsPosition || 'bo
     <div ref="previewContainer" class="preview-screen" :style="{
         aspectRatio: screenRatio,
         backgroundColor: design.bgType === 'color' ? design.bgColor : '#000',
-        maxWidth: `min(900px, calc(400px * ${screenRatio}))`
+        // altura máxima de 400 px, mas nunca mais que 45% da janela (com a escala do Windows em
+        // 125%/150% a janela fica baixa e a prévia sozinha ocupava quase tudo)
+        maxWidth: `min(900px, calc(clamp(200px, 45vh, 400px) * ${screenRatio}))`
     }">
 
         <img v-if="design.bgType !== 'color' && !design.bgIsVideo && design.bgMedia" 

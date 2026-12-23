@@ -297,7 +297,7 @@ onMounted(() => {
             </v-card-actions>
           </div>
 
-          <div v-else key="media-view" class="d-flex flex-column" style="height: 600px;">
+          <div v-else key="media-view" class="d-flex flex-column" style="height: min(600px, 72vh);">
             <v-toolbar color="surface-light" density="compact" class="border-b flex-shrink-0">
               <v-btn icon="mdi-arrow-left" variant="text" size="small" class="mr-2"
                 @click="cancelMediaSelection"></v-btn>

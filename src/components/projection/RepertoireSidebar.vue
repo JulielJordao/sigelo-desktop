@@ -11,6 +11,8 @@ interface GroupItem {
   label: string;
   songs: SongCache[];
   isLocal?: boolean;
+  offline?: boolean;    // letras já baixadas (funciona sem internet)
+  hasUpdate?: boolean;  // o servidor tem versão mais nova que a baixada
 }
 
 defineProps<{
@@ -131,16 +133,21 @@ onShortcut('songs.quickSearch', () => {
 
         <template v-slot:append>
           <!-- local NÃO recebe ícone de nuvem -->
-          <v-icon
-            v-if="!group.isLocal && group.songs.length > 0"
-            icon="mdi-cloud-check-outline"
-            size="small"
-            color="success"
-          >
-            <v-tooltip activator="parent" location="top" open-delay="200">
-              Repertório disponível offline
-            </v-tooltip>
-          </v-icon>
+          <template v-if="!group.isLocal">
+            <!-- atualização disponível: abrir o repertório baixa a versão nova -->
+            <v-badge v-if="group.hasUpdate" dot color="primary" offset-x="2" offset-y="2">
+              <v-icon icon="mdi-cloud-sync-outline" size="small" color="primary" />
+              <v-tooltip activator="parent" location="top" open-delay="200">
+                Atualização disponível — abra o repertório para atualizar
+              </v-tooltip>
+            </v-badge>
+            <v-icon v-else-if="group.offline || group.songs.length > 0" icon="mdi-cloud-check-outline"
+              size="small" color="success">
+              <v-tooltip activator="parent" location="top" open-delay="200">
+                Repertório disponível offline
+              </v-tooltip>
+            </v-icon>
+          </template>
         </template>
       </v-list-item>
 

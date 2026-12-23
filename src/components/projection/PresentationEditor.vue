@@ -11,6 +11,8 @@ import { emit as tauriEmit } from '@tauri-apps/api/event';
 import SlidePreview from '../preview/SlidePreview.vue';
 import ModalSavePreset from '../presets/modalSavePreset.vue';
 import ModalSelectPreset from '../presets/modalSelectPreset.vue';
+import ModalTagThemes from '../presets/ModalTagThemes.vue';
+import type { TagThemeRule } from '../../stores/usePresentationStore';
 
 import { useMusicPresentationStore } from '../../stores/presentationStore';
 import { useStatusPresentationStore } from '../../stores/statusPresentationStore';
@@ -19,6 +21,7 @@ import { onShortcut, useShortcutStore } from '../../stores/shortcutStore';
 import { useRemoteControlStore } from '../../stores/remoteControlStore';
 import type { Slide } from '../../stores/presentationStore';
 import { formatAuthorCredits } from '../../utils/formatCredits';
+import { stripLyricMarkup } from '../../utils/lyricMarkup';
 
 // Importação das Abas Separadas
 import TabSlides from '../tabs/TabSlides.vue';
@@ -27,6 +30,7 @@ import TabText from '../tabs/TabText.vue';
 import TabPosition from '../tabs/TabPosition.vue';
 import TabEstrutura from '../tabs/TabEstrutura.vue';
 import QuickBibleModal from '../bible/QuickBibleModal.vue';
+import ModalLyricOverride from './ModalLyricOverride.vue';
 import { BibleRef } from '../../types/bibleRef';
 
 const menuStore = useMenuStore();
@@ -47,6 +51,58 @@ const currentSlideIndex = ref<number>(0);
 
 const isPresetModalOpen = ref(false)
 const isQuickBibleOpen = ref(false)
+
+// --- Tema automático pela tag da música ---
+// Prioridade: tema da programação > tema fixado na música > regra por tag > tema atual.
+const isTagThemesOpen = ref(false)
+const tagTheme = ref<TagThemeRule | null>(null)   // regra aplicada na música atual
+let themeBeforeTag: string | null = null          // tema que estava antes da troca automática
+let lastTagThemeSongId: string | null = null
+
+const tagThemeActive = computed(() =>
+    !!tagTheme.value && infoPresentationStore.currentPresetId === tagTheme.value.presetId
+)
+const tagThemePresetName = computed(() =>
+    infoPresentationStore.presets.find(p => p.id === tagTheme.value?.presetId)?.name ?? ''
+)
+
+const applyTagTheme = (force = false) => {
+    const songId = songInfo.activeSong?.id ?? null
+    if (!force && songId === lastTagThemeSongId) return   // mesma música: respeita troca manual
+    lastTagThemeSongId = songId
+
+    const autoStillActive = tagThemeActive.value
+    const match = infoPresentationStore.findTagTheme(songInfo.activeSongTags)
+
+    if (match) {
+        if (!autoStillActive) themeBeforeTag = infoPresentationStore.currentPresetId
+        infoPresentationStore.applyPreset(match.presetId)
+        tagTheme.value = match
+        return
+    }
+
+    // Sem regra: se o tema na tela ainda é o automático, volta ao anterior
+    if (autoStillActive && themeBeforeTag && infoPresentationStore.presets.some(p => p.id === themeBeforeTag)) {
+        infoPresentationStore.applyPreset(themeBeforeTag)
+    }
+    tagTheme.value = null
+    themeBeforeTag = null
+}
+
+// Regras alteradas: reavalia a música aberta (se ela não tiver tema fixado)
+const onTagThemesSaved = () => {
+    const id = songInfo.activeSong?.id
+    if (!id || isClean.value || infoPresentationStore.savedPresetBySong[id]) return
+    applyTagTheme(true)
+}
+
+// --- Texto personalizado (local) ---
+const lyricOverrideModal = ref<InstanceType<typeof ModalLyricOverride> | null>(null)
+const lyricOverrideTooltip = computed(() => {
+    if (songInfo.cloudLyricChanged) return 'Texto personalizado neste computador · a letra na nuvem foi atualizada'
+    if (songInfo.isLyricCustomized) return 'Texto personalizado neste computador'
+    return 'Personalizar texto (só neste computador)'
+})
 
 
 // AQUI ESTÁ O SEGREDO: Atalhos para os valores do Store para facilitar a leitura no componente principal
@@ -517,6 +573,9 @@ onShortcut('projection.toggleWindow', async () => {
 // Setas e Esc (fixos) navegam/encerram durante a apresentação.
 const handleKeydown = async (e: KeyboardEvent) => {
     if (!isProjecting.value) return
+    // Digitando num campo (ex.: personalizar texto), as setas são do campo
+    const target = e.target as HTMLElement | null
+    if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return
     await slideKeypress(e.key)
 };
 
@@ -656,14 +715,22 @@ watch(() => songInfo.rawLyric, (newValue) => {
 
     songInfo.setCurrentSlide(songSlides.value[currentSlideIndex.value] as Slide);
 
+    if (newValue == "") lastTagThemeSongId = null
+
     if (songInfo.activeSong?.id && newValue != "") {
 
         const presetId = infoPresentationStore.savedPresetBySong[songInfo.activeSong.id]
         fixedTheme.value = !!presetId
 
         if (presetId) {
+            // Tema fixado na música vale mais que a regra por tag
             infoPresentationStore.setCurrentPresetId(presetId)
             infoPresentationStore.applyPreset(presetId)
+            tagTheme.value = null
+            themeBeforeTag = null
+            lastTagThemeSongId = songInfo.activeSong.id
+        } else {
+            applyTagTheme()
         }
 
         isLoadedDefaultTheme.value = true
@@ -689,7 +756,7 @@ watch(fixedTheme, () => {
 const checkEstrutura = () => {
     if (songInfo.rawLyric) {
         infoSlides.value = parseSlides(
-            songInfo.rawLyric,
+            stripLyricMarkup(songInfo.rawLyric), // marcações de visual (<...>) ficam de fora por enquanto
             infoPresentationStore.design.targetLines,
             infoPresentationStore.design.maxLines
         );
@@ -739,6 +806,29 @@ const updateCurrentPreset = async () => {
 
             <v-spacer></v-spacer>
 
+            <v-chip v-if="!isClean && tagThemeActive" size="small" variant="tonal" color="primary"
+                prepend-icon="mdi-tag-outline" class="mr-2" @click="isTagThemesOpen = true">
+                {{ tagTheme?.tag }}<span class="text-medium-emphasis mx-1">·</span>{{ tagThemePresetName }}
+                <v-tooltip activator="parent" location="bottom">
+                    Tema aplicado automaticamente pela tag "{{ tagTheme?.tag }}". Clique para ajustar as regras.
+                </v-tooltip>
+            </v-chip>
+
+            <v-tooltip :text="lyricOverrideTooltip" location="bottom" v-if="!isClean && songInfo.canCustomizeLyric">
+                <template v-slot:activator="{ props: tooltipProps }">
+                    <v-btn v-bind="tooltipProps" icon variant="text" class="mr-1"
+                        :class="{ 'text-medium-emphasis': !songInfo.isLyricCustomized }"
+                        :color="songInfo.isLyricCustomized ? 'primary' : undefined"
+                        :aria-label="lyricOverrideTooltip" @click="lyricOverrideModal?.open()">
+                        <v-badge v-if="songInfo.isLyricCustomized" dot location="top end"
+                            :color="songInfo.cloudLyricChanged ? 'warning' : 'primary'">
+                            <v-icon>mdi-format-text</v-icon>
+                        </v-badge>
+                        <v-icon v-else>mdi-format-text</v-icon>
+                    </v-btn>
+                </template>
+            </v-tooltip>
+
             <v-menu location="bottom end" v-if="!isClean">
                 <template v-slot:activator="{ props: menuProps }">
                     <v-tooltip text="Opções de Salvamento" location="bottom">
@@ -782,6 +872,18 @@ const updateCurrentPreset = async () => {
                         title="Salvar como Novo Tema" @click="isSavePresetOpen = true">
                         <template v-slot:subtitle>
                             Cria uma nova cópia deste design
+                        </template>
+                    </v-list-item>
+
+                    <v-divider class="my-1"></v-divider>
+
+                    <v-list-item prepend-icon="mdi-tag-multiple-outline" title="Temas por Tag"
+                        @click="isTagThemesOpen = true">
+                        <template v-slot:subtitle>
+                            Abre um tema conforme a tag da música
+                        </template>
+                        <template v-slot:append v-if="infoPresentationStore.tagThemeRules.length">
+                            <v-chip size="x-small" variant="tonal">{{ infoPresentationStore.tagThemeRules.length }}</v-chip>
                         </template>
                     </v-list-item>
                 </v-list>
@@ -913,7 +1015,9 @@ const updateCurrentPreset = async () => {
     </div>
     <ModalSelectPreset v-model="isPresetModalOpen"></ModalSelectPreset>
     <ModalSavePreset v-model="isSavePresetOpen"></ModalSavePreset>
+    <ModalTagThemes v-model="isTagThemesOpen" @saved="onTagThemesSaved"></ModalTagThemes>
     <QuickBibleModal v-model="isQuickBibleOpen" @openReference="openBible"></QuickBibleModal>
+    <ModalLyricOverride ref="lyricOverrideModal"></ModalLyricOverride>
 
     <v-snackbar v-model="showSaveAlert" color="success" elevation="24" rounded="pill" :timeout="3000">
         <v-icon start icon="mdi-check-circle"></v-icon>

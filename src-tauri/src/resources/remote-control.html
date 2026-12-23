@@ -751,7 +751,7 @@
       (next ? '<div class="ret-next"><div class="eyebrow">Próximo</div>' + esc(next) + '</div>' : '');
   }
 
-  function typeIcon(t) { return t === "bible" ? I.bible : t === "media" ? I.media : I.song; }
+  function typeIcon(t) { return t === "bible" ? I.bible : t === "media" ? I.media : t === "pdf" ? I.pdf : I.song; }
 
   function renderPrograms() {
     const p = state.program || { list: [] };

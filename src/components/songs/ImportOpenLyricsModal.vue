@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SONG_TAGS } from '../../utils/songTags';
 import { ref, computed } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { parseOpenLyrics, type ParsedSong } from '../../utils/openLyricsParser'
@@ -7,24 +8,7 @@ import { useLocalGroupStore } from '../../stores/localGroupStore'
 const localGroupStore = useLocalGroupStore()
 
 // Mesma lista oficial de tags usada no ModalLocalSong.
-const songTags = [
-  'Adoração', 'Advento', 'Aliança', 'Alegria', 'Amor', 'Aniversário',
-  'Arrependimento', 'Ascenção', 'Avivamento', 'Batismo', 'Benção', 'Bíblia',
-  'Cantos Litúrgicos', 'Comunhão', 'Confiança', 'Confissão', 'Consolo',
-  'Criação', 'Crianças', 'Datas Especiais', 'Dependência de Deus', 'Epifania',
-  'Esperança', 'Esperar em Deus', 'Evangelho', 'Família', 'Fé e Justificação',
-  'Graça', 'Gratidão', 'Igreja', 'Jesus, o Redentor', 'Jovens',
-  'Juízo Final e Vida Eterna', 'Lar Cristão', 'Louvor', 'Luz', 'Manhã',
-  'Matrimônio', 'Meios da Graça', 'Ministério – Ordenação e Instalação',
-  'Missão', 'Morte', 'Morte e Sepultamento', 'Natal', 'Noite', 'Obediência',
-  'Oferta', 'Oração', 'Páscoa', 'Paixão e Morte', 'Palavra de Deus',
-  'Passagem de ano', 'Pátria', 'Pentecostes', 'Perdão', 'Povo de Deus',
-  'Proteção', 'Proteção – Viagem', 'Quebrantamento', 'Quaresma',
-  'Reconsagração', 'Reforma', 'Redenção', 'Refeição', 'Sabedoria', 'Salmo',
-  'Salvação', 'Santa Ceia', 'Santidade', 'Santificação', 'Servir',
-  'Temor do Senhor', 'Templo', 'Trabalho', 'Trindade', 'Vida Cristã',
-  'Vida Eterna', 'Volta de Jesus',
-]
+const songTags = SONG_TAGS;
 
 const emit = defineEmits<{ (e: 'imported', count: number): void }>()
 

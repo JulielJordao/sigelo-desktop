@@ -9,6 +9,7 @@ import type { SongCache } from './songCacheStore';
 import { useConnectionStore } from './statusConnectionStore';
 import { useLocalGroupStore } from './localGroupStore';
 import { useUserStore } from './userStore';
+import { useLyricOverrideStore } from './lyricOverrideStore';
 
 export interface Slide {
   label: string;
@@ -46,6 +47,8 @@ export const useMusicPresentationStore = defineStore('musicPresentation', () => 
   const connectionStore = useConnectionStore()
   const songCacheStore = useSongCacheStore()
   const localGroupStore = useLocalGroupStore()
+  const lyricOverrides = useLyricOverrideStore()
+  lyricOverrides.loadData() // idempotente: garante as personalizações em qualquer tela
   const showSidebarLists = ref(true);
   const isLoading = ref(false);
   const selectedGroupId = ref<string>("68f8be456569689b456edd83");
@@ -62,9 +65,17 @@ export const useMusicPresentationStore = defineStore('musicPresentation', () => 
     const locais = localGroupStore.groups.map(g => ({
       id: g.id, label: g.label, songs: g.songs, isLocal: true,
     }));
-    const remotos = songCacheStore.listSongGroups.map(g => ({
-      id: g.id, label: g.label, songs: g.songs, isLocal: false,
-    }));
+    // data da última alteração de cada grupo no servidor (vem na lista de grupos)
+    const serverUpdate = new Map<string, any>(rawGroups.value.map((g: any) => [g._id, g.songsUpdatedAt]));
+    const remotos = songCacheStore.listSongGroups.map(g => {
+      const offline = !!g.songs?.some(s => !!s.lyric);
+      const server = serverUpdate.get(g.id);
+      // baixado e com versão mais nova no servidor (tolerância de 5 s para diferenças de arredondamento).
+      // Cache antigo, sem a data guardada: também atualiza ao abrir.
+      const hasUpdate = offline && !!server &&
+        (!g.songsUpdatedAt || new Date(server).getTime() - new Date(g.songsUpdatedAt).getTime() > 5000);
+      return { id: g.id, label: g.label, songs: g.songs, isLocal: false, offline, hasUpdate };
+    });
     return [...locais, ...remotos];
   });
 
@@ -77,6 +88,19 @@ export const useMusicPresentationStore = defineStore('musicPresentation', () => 
       return customSong.value;
     }
     return songs.value.find(s => s.id === selectedSongId.value) || null;
+  });
+
+  // Tags da catalogação (web) da música ativa. A música da programação pode
+  // chegar sem tags: nesse caso procura a mesma música no cache.
+  const activeSongTags = computed<string[]>(() => {
+    const song = activeSong.value as (SongCache & { tags?: string[] }) | null;
+    if (!song?.id) return [];
+    if (Array.isArray(song.tags) && song.tags.length) return song.tags;
+    for (const group of songCacheStore.listSongGroups) {
+      const cached = group.songs?.find(s => s.id === song.id);
+      if (cached?.tags?.length) return cached.tags;
+    }
+    return [];
   });
 
   const currentSlide = ref<Slide>({ label: '', text: '' });
@@ -200,6 +224,7 @@ export const useMusicPresentationStore = defineStore('musicPresentation', () => 
         melodyBy: it.melodyBy,
         tone: it.tone,
         bibleRefs: it.bibleRefs,
+        tags: it.tags,
       }));
     };
 
@@ -212,9 +237,8 @@ export const useMusicPresentationStore = defineStore('musicPresentation', () => 
 
     // 3. Atualização em background
     try {
-      const lastUpdate = hasCache
-        ? songCacheStore.listLastDataUpdated[selectedGroupId.value]
-        : undefined;
+      // versão que está no cache (sem ela, o servidor manda tudo de novo)
+      const lastUpdate = hasCache ? groupCache.songsUpdatedAt : undefined;
 
       const response = await routes.song().list(selectedGroupId.value, lastUpdate);
 
@@ -227,9 +251,13 @@ export const useMusicPresentationStore = defineStore('musicPresentation', () => 
         const groupName =
           rawGroups.value.find(it => it._id === selectedGroupId.value)?.name ?? '';
 
+        // o servidor responde a data da versão como lastServerUpdate
+        const serverUpdate = response.lastServerUpdate ?? response.songsUpdatedAt ?? new Date().toISOString();
+
         songCacheStore.changeCacheInfo({
           id: selectedGroupId.value,
           label: groupName,
+          songsUpdatedAt: serverUpdate,
           songs: sortedSongs.map(it => ({
             songGroupId: selectedGroupId.value,
             id: it._id,
@@ -243,7 +271,7 @@ export const useMusicPresentationStore = defineStore('musicPresentation', () => 
         });
 
         await songCacheStore.getCacheLyrics(selectedGroupId.value);
-        songCacheStore.setLastUpdate(selectedGroupId.value, response.songsUpdatedAt);
+        songCacheStore.setLastUpdate(selectedGroupId.value, serverUpdate);
 
         // Re-resolve pelo id: o array pode ter mudado de ordem no meio do caminho
         const updated = getGroup();
@@ -266,31 +294,80 @@ export const useMusicPresentationStore = defineStore('musicPresentation', () => 
     }
   };
 
-  const setCustomSong = async (song: Song) => {
+  /** Letra que já está no computador: repertório local ou cache das músicas da nuvem. */
+  const findOfflineLyric = (songId: string): string => {
+    if (!songId) return '';
+    for (const g of localGroupStore.groups) {
+      const s = g.songs?.find(x => x.id === songId);
+      if (s?.lyric?.trim()) return s.lyric;
+    }
+    for (const g of songCacheStore.listSongGroups) {
+      const s = g.songs?.find(x => x.id === songId);
+      if (s?.lyric?.trim()) return s.lyric;
+    }
+    return '';
+  };
 
-    console.log("setCustomSong", song)
+  // Música aberta fora da lista de repertórios (programação, eventos, controle remoto).
+  // OFFLINE-FIRST, como na lista: usa a letra que já está no computador e só vai à internet
+  // (lista de arquivos + download da letra) se ela não estiver salva. Antes ia sempre à internet,
+  // o que deixava a abertura lenta, e a música de repertório local abria sem letra.
+  const setCustomSong = async (song: Song) => {
+    const songId = (song as any)._id || (song as any).id || '';
+    const offline = findOfflineLyric(songId)
+      || (typeof (song as any).lyric === 'string' && (song as any).lyric.trim() ? (song as any).lyric : '');
+
+    if (offline) {
+      customSong.value = {
+        songGroupId: song.songGroupId,
+        id: songId,
+        fullName: song.fullName,
+        lyric: offline,
+        tags: song.tags,
+      };
+      rawLyric.value = offline;
+      return;
+    }
+
+    // Sem a letra no computador e sem internet: não há o que buscar
+    if (!connectionStore.isNetworkConnected) {
+      customSong.value = { songGroupId: song.songGroupId, id: songId, fullName: song.fullName, lyric: '', tags: song.tags };
+      rawLyric.value = "";
+      return;
+    }
+
+    // Lista de arquivos só quando precisa (a programação guarda a música sem eles)
+    if (!Array.isArray(song.files)) {
+      if (!song._id) (song as any)._id = songId;
+      await songCacheStore.getFilesFromSongs([song]);
+    }
+
     if (Array.isArray(song.files)) {
       const list: SongFile[] = song.files;
       const lyricFile = list.find(it => it.type == "Letra");
 
       if (lyricFile?._id) {
         const url = getLinkFiles(lyricFile.fileName);
-        const fetchedLyric = await routes.proxy(url);
-        rawLyric.value = fetchedLyric.content;
+        // internet caiu no meio: abre sem letra em vez de travar
+        const fetchedLyric = await routes.proxy(url).catch(() => ({ content: '' }));
         customSong.value = {
           songGroupId: song.songGroupId,
           id: song._id,
           fullName: song.fullName,
-          lyric: fetchedLyric.content
+          lyric: fetchedLyric.content,
+          tags: song.tags,
         };
-
-        songCacheStore.selectedSong.lyric = rawLyric.value
+        rawLyric.value = fetchedLyric.content;
+        // (não escreve mais em songCacheStore.selectedSong.lyric: ele aponta para a última música aberta
+        // pela lista — o próprio objeto do cache ou do repertório local — e a letra dela era trocada pela
+        // desta; além disso disparava a troca de música do MusicListView)
       } else {
         customSong.value = {
           songGroupId: song.songGroupId,
           id: song._id,
           fullName: song.fullName,
-          lyric: ''
+          lyric: '',
+          tags: song.tags,
         };
         rawLyric.value = "";
       }
@@ -327,8 +404,10 @@ export const useMusicPresentationStore = defineStore('musicPresentation', () => 
     }
 
     // 2. Se não tem no cache e não tem internet, avisa o usuário
+    //    (a não ser que exista uma personalização local dessa música)
     if (!connectionStore.isNetworkConnected) {
-      rawLyric.value = "";
+      const override = lyricOverrides.get(selectedSongId.value);
+      rawLyric.value = override ? (override.baseLyric || override.lyric) : "";
       return;
     }
 
@@ -369,12 +448,95 @@ export const useMusicPresentationStore = defineStore('musicPresentation', () => 
     { deep: true }
   );
 
+  // --- TEXTO PERSONALIZADO (local) ---
+  // rawLyric é o texto EXIBIDO. Quando a música da nuvem tem personalização
+  // local, qualquer carga da letra (seleção, programação, cache, API) passa por
+  // aqui: guardamos o original em cloudLyric e trocamos pelo texto personalizado.
+  const LYRIC_LOAD_ERROR = "Falha ao carregar a letra.";
+  const cloudLyric = ref<string>("");
+  let applyingOverride = false;
+
+  const setDisplayedLyric = (text: string) => {
+    applyingOverride = true;
+    rawLyric.value = text;
+    applyingOverride = false;
+  };
+
+  const canCustomizeLyric = computed(() => {
+    const song = activeSong.value;
+    if (!song?.id) return false;
+    // Músicas de repertório local já são editáveis direto; aqui é só o que vem da nuvem
+    return !localGroupStore.isLocalId(song.id) && !localGroupStore.isLocalId(song.songGroupId);
+  });
+
+  const activeLyricOverride = computed(() =>
+    canCustomizeLyric.value ? lyricOverrides.get(activeSong.value?.id) : null
+  );
+
+  const isLyricCustomized = computed(() =>
+    !!activeLyricOverride.value && rawLyric.value === activeLyricOverride.value.lyric
+  );
+
+  // A letra da nuvem mudou depois que a pessoa personalizou
+  const cloudLyricChanged = computed(() => {
+    const ov = activeLyricOverride.value;
+    if (!ov || !isLyricCustomized.value) return false;
+    const cloud = cloudLyric.value;
+    return !!cloud && cloud !== LYRIC_LOAD_ERROR && !!ov.baseLyric && cloud !== ov.baseLyric;
+  });
+
+  watch(rawLyric, (value) => {
+    if (applyingOverride) return;
+    cloudLyric.value = value;
+    const ov = activeLyricOverride.value;
+    if (ov && value !== "") setDisplayedLyric(ov.lyric);
+  }, { flush: 'sync' });
+
+  // Personalizações carregadas depois que a música já estava aberta
+  watch(() => lyricOverrides.isLoaded, (loaded) => {
+    const ov = activeLyricOverride.value;
+    if (loaded && ov && rawLyric.value !== "" && rawLyric.value === cloudLyric.value) {
+      setDisplayedLyric(ov.lyric);
+    }
+  });
+
+  const saveLyricOverride = async (text: string) => {
+    const song = activeSong.value;
+    if (!song?.id || !canCustomizeLyric.value || !text.trim()) return;
+
+    const cloud = cloudLyric.value;
+    const previous = lyricOverrides.get(song.id);
+
+    // Igual ao da nuvem = não é personalização
+    if (cloud && cloud !== LYRIC_LOAD_ERROR && text === cloud) {
+      await removeLyricOverride();
+      return;
+    }
+
+    await lyricOverrides.set(song.id, {
+      songName: song.fullName,
+      lyric: text,
+      baseLyric: cloud && cloud !== LYRIC_LOAD_ERROR ? cloud : (previous?.baseLyric ?? ""),
+    });
+    setDisplayedLyric(text);
+  };
+
+  const removeLyricOverride = async () => {
+    const id = activeSong.value?.id;
+    if (!id) return;
+    await lyricOverrides.remove(id);
+    setDisplayedLyric(cloudLyric.value);
+  };
+
   return {
     // Estados
     listSlides, showSidebarLists, isLoading, isCurrentGroupLocal, selectedGroupId, selectedSongId, rawGroups, songs, rawLyric,
     // Getters
-    filteredSongs, activeSong, setCustomSong, setCurrentSlide, displayGroups, currentSlide, getCurrentSlideType,
+    filteredSongs, activeSong, activeSongTags, setCustomSong, setCurrentSlide, displayGroups, currentSlide, getCurrentSlideType,
     // Ações
-    getSlideTypeByLabel, toggleSidebar, fetchGroups, selectGroup, fetchSongs, selectSong, fetchLyric
+    getSlideTypeByLabel, toggleSidebar, fetchGroups, selectGroup, fetchSongs, selectSong, fetchLyric,
+    // Texto personalizado (local)
+    cloudLyric, canCustomizeLyric, activeLyricOverride, isLyricCustomized, cloudLyricChanged,
+    saveLyricOverride, removeLyricOverride
   };
 });

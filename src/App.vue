@@ -118,7 +118,9 @@ body {
 #app {
   height: 100vh;
   width: 100vw;
-  transform: translateZ(0);
+  /* sem transform: translateZ(0) aqui: ele punha a interface inteira numa camada só da GPU e, no
+     WebView2 com escala fracionada do Windows (125%, 150%), partes da tela deixavam de ser desenhadas.
+     A prévia e a projeção continuam com as camadas próprias delas. */
   background-color: rgb(var(--v-theme-background)) !important;
   /* Blinda o container principal contra vazamentos de layout */
   overflow: hidden;
@@ -126,6 +128,13 @@ body {
 
 :root {
   font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
+}
+
+/* Título das barras: no Vuetify ele divide o espaço livre por igual com o v-spacer (flex-basis 0) e era
+   cortado com "…" mesmo sobrando espaço — em janelas menores (escala de 125%/150% do Windows) quase
+   sempre. Com base no próprio texto, só corta quando realmente não cabe. */
+.v-toolbar-title {
+  flex: 1 1 auto;
 }
 
 /* Personalização da barra de rolagem para ficar mais elegante no Mac */

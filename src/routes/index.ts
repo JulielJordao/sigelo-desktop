@@ -155,11 +155,19 @@ const isPermission401 = async (res: Response) => {
 /** fetch do plugin-http com o token da sessão e renovação automática no 401. */
 const fetch = async (input: string | URL, init: RequestInit = {}): Promise<Response> => {
   const url = String(input);
-  if (!url.startsWith(url_base) || AUTH_SKIP.some((path) => url.startsWith(url_base + path))) {
-    return tauriFetch(url, init);
+  // X-Sigelo-Tones: este cliente conhece todos os tons (C#m, Ebm, Bbm...). Sem ele, o
+  // servidor tira os tons novos das respostas (compatibilidade com os apps antigos).
+  const withTones = (): RequestInit => {
+    const headers = new Headers(init.headers || {});
+    headers.set("X-Sigelo-Tones", "2");
+    return { ...init, headers };
+  };
+  if (!url.startsWith(url_base)) return tauriFetch(url, init);
+  if (AUTH_SKIP.some((path) => url.startsWith(url_base + path))) {
+    return tauriFetch(url, withTones());
   }
   const withToken = (): RequestInit => {
-    const headers = new Headers(init.headers || {});
+    const headers = new Headers(withTones().headers);
     const token = getAccessToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
     return { ...init, headers };
@@ -522,8 +530,14 @@ export const api = {
       return response;
     }
 
+    // Músicas favoritas da conta: { response: [songId] }
+    async function favorites() {
+      return getData(url + "favorites", getToken());
+    }
+
     return{
-        get
+        get,
+        favorites
     }
   },
 

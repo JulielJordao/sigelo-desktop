@@ -3,9 +3,11 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useSongCacheStore } from '../../stores/songCacheStore'
 import type { SearchMode, SongSearchMatch } from '../../stores/songCacheStore'
 import { useMenuStore } from '../../stores/menuStore'
+import { useFavoriteStore } from '../../stores/favoriteStore'
 
 const menuStore = useMenuStore()
 const songStore = useSongCacheStore()
+const favoriteStore = useFavoriteStore()
 
 const props = defineProps({
   modelValue: { type: Boolean, required: true },
@@ -148,6 +150,10 @@ watch(isOpen, () => {
               </template>
 
               <v-list-item-title class="text-body-2">{{ song.fullName }}</v-list-item-title>
+
+              <template v-if="favoriteStore.isFavorite(song.id)" v-slot:append>
+                <v-icon icon="mdi-star" size="small" color="amber-darken-2" aria-label="Favorita" />
+              </template>
 
               <v-list-item-subtitle v-if="song.snippet" class="text-caption">
                 {{ song.snippet.before

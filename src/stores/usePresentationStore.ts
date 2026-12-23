@@ -3,6 +3,7 @@ import { ref, computed, shallowRef, watch } from 'vue';
 import { load } from '@tauri-apps/plugin-store';
 import type { Store } from '@tauri-apps/plugin-store';
 import { useMusicPresentationStore } from './presentationStore';
+import { normalizeTag } from '../utils/songTags';
 
 // ==========================================
 // 1. TIPAGENS REUTILIZÁVEIS E ESTRITAS
@@ -57,6 +58,13 @@ interface SavedPresetBySong {
   [key: string]: string | null;
 }
 
+// Regra "tag → tema": a música com essa tag (catalogação da web) abre nesse tema.
+// A ordem da lista é a prioridade quando a música tem mais de uma tag.
+export interface TagThemeRule {
+    tag: string;
+    presetId: string;
+}
+
 // ==========================================
 // 2. O STORE
 // ==========================================
@@ -68,6 +76,7 @@ export const usePresentationStore = defineStore('presentation', () => {
     const currentPresetId = ref<string | null>(null);
     const tauriStore = shallowRef<Store | null>(null);
     const savedPresetBySong = ref<SavedPresetBySong>({}) 
+    const tagThemeRules = ref<TagThemeRule[]>([])
     const isLoaded = ref(false)
     const currentPresetIsLoaded = ref(false)
 
@@ -110,6 +119,34 @@ export const usePresentationStore = defineStore('presentation', () => {
             await tauriStore.value.save(); 
         }
     }, { deep: true });
+
+    watch(tagThemeRules, async (newValue) => {
+        if (tauriStore.value && isLoaded.value) {
+            await tauriStore.value.set('tag_theme_rules', JSON.parse(JSON.stringify(newValue)))
+            await tauriStore.value.save();
+        }
+    }, { deep: true });
+
+    const setTagThemeRules = (rules: TagThemeRule[]) => {
+        // Uma regra por tag (vale a primeira) e só para temas que existem
+        const seen = new Set<string>()
+        tagThemeRules.value = rules.filter(rule => {
+            const key = normalizeTag(rule.tag)
+            if (!key || !rule.presetId || seen.has(key)) return false
+            if (!presets.value.some(p => p.id === rule.presetId)) return false
+            seen.add(key)
+            return true
+        }).map(rule => ({ tag: rule.tag.trim(), presetId: rule.presetId }))
+    }
+
+    // Primeira regra (na ordem da lista) que bate com alguma tag da música
+    const findTagTheme = (tags?: string[] | null): TagThemeRule | null => {
+        if (!tags?.length || !tagThemeRules.value.length) return null
+        const songTags = new Set(tags.map(normalizeTag))
+        return tagThemeRules.value.find(rule =>
+            songTags.has(normalizeTag(rule.tag)) && presets.value.some(p => p.id === rule.presetId)
+        ) ?? null
+    }
 
     const setPresetBySongId = async(id: string, value: string | null) => {
         savedPresetBySong.value[id] = value 
@@ -243,8 +280,13 @@ export const usePresentationStore = defineStore('presentation', () => {
     const loadPresets = async() => {
         const instance = await load('presets.json', { 
             autoSave: false, 
-            defaults: { app_presets: [], default_preset: {}, default_by_song: {} } 
+            defaults: { app_presets: [], default_preset: {}, default_by_song: {}, tag_theme_rules: [] } 
         });
+
+        const savedTagRules = await instance.get<TagThemeRule[]>('tag_theme_rules')
+        if (Array.isArray(savedTagRules)) {
+            tagThemeRules.value = savedTagRules
+        }
         
         const storeData = await instance.get<Preset[]>('app_presets');
 
@@ -281,6 +323,7 @@ export const usePresentationStore = defineStore('presentation', () => {
         const index = presets.value.findIndex(it => it.id == id)
         presets.value.splice(index, 1)
         removeEspecificId(id)
+        tagThemeRules.value = tagThemeRules.value.filter(rule => rule.presetId !== id)
         await savePersistencePresets()
     }
 
@@ -294,9 +337,12 @@ export const usePresentationStore = defineStore('presentation', () => {
         currentPreset,
         savedPresetBySong,
         isSelectedPresetDefaultBySong,
+        tagThemeRules,
 
         // Funções
         setPresetBySongId,
+        setTagThemeRules,
+        findTagTheme,
         
         setCurrentPresetId,
         applyGeralToAll,

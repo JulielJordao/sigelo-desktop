@@ -81,10 +81,10 @@ const confirmSelect = (media: MediaFile) => {
 
             <!-- ===== PREVIEW ===== -->
             <template v-if="previewFile">
-                <div class="bg-black d-flex align-center justify-center position-relative" style="height: 320px;">
+                <div class="bg-black d-flex align-center justify-center position-relative" style="height: min(320px, 38vh);">
                     <SmartVideo v-if="previewFile.isVideo" :src="previewFile.url" class="w-100 h-100 object-cover"
                         controls preload="metadata" autoplay no-audio muted></SmartVideo>
-                    <v-img v-else :src="previewFile.url" contain height="320" width="100%"></v-img>
+                    <v-img v-else :src="previewFile.url" contain height="100%" width="100%"></v-img>
 
                     <v-chip v-if="previewFile.isVideo" size="x-small" color="black" variant="flat"
                         class="position-absolute" style="bottom: 8px; left: 8px; opacity: 0.85;"
@@ -123,7 +123,7 @@ const confirmSelect = (media: MediaFile) => {
                         hide-details clearable prepend-inner-icon="mdi-magnify" class="mb-3"></v-text-field>
 
                     <v-list v-if="filteredMedia.length > 0" class="border rounded-lg pa-0" density="compact"
-                        style="max-height: 420px; overflow-y: auto;">
+                        style="max-height: min(420px, 50vh); overflow-y: auto;">
                         <template v-for="media in filteredMedia" :key="media.id">
                             <v-list-item @click="openPreview(media)" hover class="cursor-pointer py-2">
                                 <template v-slot:prepend>

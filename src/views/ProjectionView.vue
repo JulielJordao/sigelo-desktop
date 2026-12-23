@@ -630,7 +630,7 @@ onUnmounted(() => {
                             <div :style="{
                                 fontFamily: `'${bibleDataPayload.settings.fontFamily}', sans-serif`,
                                 fontSize: bibleDataPayload.settings.fontSize + 'cqi',
-                                color: '#FFFFFF',
+                                color: bibleDataPayload.settings.color || '#FFFFFF',
                                 textAlign: bibleDataPayload.settings.align,
                                 fontWeight: bibleDataPayload.settings.bold ? 'bold' : 'normal',
                                 width: '100%',

@@ -40,8 +40,31 @@ export const useBibleStore = defineStore('bible', () => {
         bgMedia: '',
         bgIsVideo: false,
         bgFit: 'cover',
-        showReference: true
+        showReference: true,
+        color: '#FFFFFF'      // cor do texto (vem do tema; antes era sempre branco)
     });
+
+    /**
+     * Usa um tema das letras (preset) na Bíblia: fundo, fonte, cor, negrito e alinhamento do estilo "geral".
+     * O tamanho da letra continua o da Bíblia (depende de quantos versículos cabem no slide).
+     */
+    const applyTheme = (preset: any) => {
+        if (!preset?.design) return;
+        const d = preset.design;
+        const t = preset.textStyles?.geral || {};
+        projectionSettings.value = {
+            ...projectionSettings.value,
+            bgType: d.bgType === 'color' || !d.bgMedia ? 'color' : d.bgType,
+            bgColor: d.bgColor || '#000000',
+            bgMedia: d.bgType === 'color' ? '' : (d.bgMedia || ''),
+            bgIsVideo: d.bgType === 'color' ? false : !!d.bgIsVideo,
+            bgFit: d.bgFit || 'cover',
+            fontFamily: t.fontFamily || projectionSettings.value.fontFamily,
+            align: t.align || projectionSettings.value.align,
+            bold: !!t.bold,
+            color: t.color || '#FFFFFF',
+        };
+    };
 
     // NOVO: Carregar configurações salvas no disco
     const loadSettings = async () => {
@@ -302,7 +325,7 @@ export const useBibleStore = defineStore('bible', () => {
     return {
         step, selectedBook, selectedChapter, verseStart, verseEnd, fetchedData, searchQuery, currentSlideIndex, projectionSettings,
         filteredBooks, totalVersesInChapter, availableVerses, bibleSlides, maxBibleFontSize, loadManualText,
-        fetchBibleText, loadReference, resetSelection, startProjection, stopProjection, nextSlide, prevSlide, loadSettings,
+        fetchBibleText, loadReference, resetSelection, startProjection, stopProjection, nextSlide, prevSlide, loadSettings, applyTheme,
         projectCurrentSlide // usado pelo controle remoto (ir direto a um versículo)
     };
 });

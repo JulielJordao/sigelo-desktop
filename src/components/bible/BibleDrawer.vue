@@ -7,6 +7,7 @@ import { useStatusPresentationStore } from '../../stores/statusPresentationStore
 import { useMenuStore } from "../../stores/menuStore";
 import { useMediaStore, type MediaFile } from "../../stores/mediaStore";
 import SmartVideo from '../SmartVideo.vue';
+import { usePresentationStore } from '../../stores/usePresentationStore';
 
 const emit = defineEmits(['project', 'close']);
 
@@ -15,6 +16,15 @@ const bibleStore = useBibleStore();
 const mediaStore = useMediaStore();
 const menuStore = useMenuStore();
 const statusPresStore = useStatusPresentationStore();
+const presetStore = usePresentationStore();
+
+// Usar um tema das letras na Bíblia (fundo, fonte, cor, negrito e alinhamento)
+const themeToApply = ref<string | null>(null);
+const applyThemeFromList = (id: string | null) => {
+  const preset = id ? presetStore.presets.find(p => p.id === id) : null;
+  if (preset) bibleStore.applyTheme(preset);
+  themeToApply.value = null; // é uma ação: o campo volta vazio
+};
 
 // Extraindo reatividade da Store
 const {
@@ -229,6 +239,11 @@ onUnmounted(() => {
 
               <v-window-item value="config" class="h-100 overflow-y-auto px-4 py-4">
 
+                <v-select v-if="presetStore.presets.length" v-model="themeToApply" :items="presetStore.presets"
+                  item-title="name" item-value="id" label="Usar um tema" placeholder="Escolha um tema das letras"
+                  prepend-inner-icon="mdi-palette" density="compact" variant="outlined" hide-details class="mb-4"
+                  @update:model-value="applyThemeFromList" />
+
                 <p class="text-caption font-weight-bold mb-1">Versículos por Slide</p>
                 <v-slider v-model="projectionSettings.versesPerSlide" min="1" max="5" step="1" thumb-label
                   color="primary" hide-details></v-slider>
@@ -264,6 +279,14 @@ onUnmounted(() => {
                         size="small"></v-btn>
                     </template>
                   </v-tooltip>
+                </div>
+
+                <div class="d-flex align-center mt-4">
+                  <span class="text-caption font-weight-bold mr-3">Cor do texto</span>
+                  <input type="color" v-model="projectionSettings.color" class="bible-color-input"
+                    title="Cor do texto na projeção" />
+                  <v-btn v-if="(projectionSettings.color || '#FFFFFF').toUpperCase() !== '#FFFFFF'" size="x-small"
+                    variant="text" class="ml-2 text-none" @click="projectionSettings.color = '#FFFFFF'">Branco</v-btn>
                 </div>
 
                 <div class="d-flex flex-column gap-2 mt-4 mb-2">
@@ -464,5 +487,15 @@ onUnmounted(() => {
 
 .overlay-dim {
   background: rgba(0, 0, 0, 0.4);
+}
+
+.bible-color-input {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
 }
 </style>

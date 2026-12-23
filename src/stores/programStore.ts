@@ -5,12 +5,17 @@ import { appLocalDataDir, join } from "@tauri-apps/api/path";
 import {
   readTextFile,
   writeTextFile,
+  readFile,
+  writeFile,
   exists,
   mkdir,
+  remove,
 } from "@tauri-apps/plugin-fs";
 import type { Event } from "../types/event";
+import { usePresentationStore } from "./usePresentationStore";
+import { useMusicPresentationStore } from "./presentationStore";
 
-export type ProgramItemType = "song" | "media" | "bible";
+export type ProgramItemType = "song" | "media" | "bible" | "pdf";
 
 export interface ProgramItem {
   id: string;
@@ -20,7 +25,7 @@ export interface ProgramItem {
   tone?: string;
   source?: string;
   icon: string;
-  presetId?: string | null; // tema (preset) escolhido para a música
+  presetId?: string | null; // tema (preset) escolhido para a música ou a passagem bíblica
   payload: any;
 }
 
@@ -31,6 +36,9 @@ export interface Program {
   items: ProgramItem[];
   createdAt: number;
   updatedAt: number;
+  // Temas da programação (para os itens sem tema próprio): um para as músicas, outro para a Bíblia
+  presetId?: string | null;       // músicas
+  biblePresetId?: string | null;  // passagens bíblicas
   // Vínculo com evento (para comparar/sincronizar músicas)
   eventId?: string | null;
   eventSnapshot?: string[]; // ids das músicas do evento (na ordem) da última sincronização
@@ -172,9 +180,60 @@ export const useProgramStore = defineStore("program", () => {
 
   const deleteProgram = (id: string) => {
     const i = programs.value.findIndex((p) => p._id === id);
-    if (i !== -1) programs.value.splice(i, 1);
+    if (i !== -1) {
+      // cópias dos PDFs que eram desta programação
+      programs.value[i].items.forEach((it) => { if (it.type === "pdf") removePdfCopy(it.payload?.path); });
+      programs.value.splice(i, 1);
+    }
     if (currentProgramId.value === id) currentProgramId.value = null;
     persist();
+  };
+
+  // --- PDF: o arquivo é copiado para a pasta do app (a programação continua funcionando
+  // mesmo se o original for movido ou apagado) ---
+  let pdfDir = "";
+  const getPdfDir = async () => {
+    if (pdfDir) return pdfDir;
+    const baseDir = await appLocalDataDir();
+    const dir = await join(baseDir, "programacoes-pdf");
+    if (!(await exists(dir))) await mkdir(dir, { recursive: true });
+    pdfDir = dir;
+    return dir;
+  };
+
+  /** Copia o PDF escolhido para a pasta do app. Devolve { name, path } da cópia. */
+  const savePdfCopy = async (sourcePath: string) => {
+    const name = sourcePath.split(/[\\/]/).pop() || "Arquivo.pdf";
+    const data = await readFile(sourcePath);
+    const dest = await join(await getPdfDir(), `${uid()}.pdf`);
+    await writeFile(dest, data);
+    return { name, path: dest, size: data.length };
+  };
+
+  /** Apaga a cópia (só as que estão na pasta do app). */
+  const removePdfCopy = async (path?: string) => {
+    if (!path) return;
+    try {
+      const dir = await getPdfDir();
+      if (!path.startsWith(dir)) return;
+      // a mesma cópia pode estar em outra programação (não apaga se ainda é usada)
+      const emUso = programs.value.some((p) => p.items.some((it) => it.type === "pdf" && it.payload?.path === path));
+      if (!emUso && (await exists(path))) await remove(path);
+    } catch (e) {
+      console.warn("Não foi possível apagar a cópia do PDF:", e);
+    }
+  };
+
+  /** Conteúdo do PDF de um item (Uint8Array) ou null se o arquivo sumiu. */
+  const readPdfItem = async (item: ProgramItem) => {
+    const path = item.payload?.path;
+    if (!path) return null;
+    try {
+      if (!(await exists(path))) return null;
+      return await readFile(path);
+    } catch {
+      return null;
+    }
   };
 
   // --- BUILDERS DE ITEM ---
@@ -196,6 +255,15 @@ export const useProgramStore = defineStore("program", () => {
     subtitle: media.isVideo ? "Vídeo" : "Imagem",
     icon: media.isVideo ? "mdi-play-box" : "mdi-image",
     payload: media,
+  });
+
+  const pdfToItem = (pdf: { name: string; path: string; size?: number }): ProgramItem => ({
+    id: uid(),
+    type: "pdf",
+    title: pdf.name.replace(/\.pdf$/i, "") || "PDF",
+    subtitle: "PDF",
+    icon: "mdi-file-pdf-box",
+    payload: pdf,
   });
 
   const bibleToItem = (
@@ -232,14 +300,18 @@ export const useProgramStore = defineStore("program", () => {
   const addMedia = (media: any) => addItem(mediaToItem(media));
   const addBible = (ref: any, source: string, extra: any = {}) =>
     addItem(bibleToItem(ref, source, extra));
+  /** Escolhido pelo diálogo: copia para a pasta do app e adiciona. */
+  const addPdf = async (sourcePath: string) => addItem(pdfToItem(await savePdfCopy(sourcePath)));
 
   const removeItem = (itemId: string) => {
     const p = currentProgram.value;
     if (!p) return;
     const i = p.items.findIndex((it) => it.id === itemId);
-    if (i !== -1) p.items.splice(i, 1);
+    let removido: ProgramItem | null = null;
+    if (i !== -1) removido = p.items.splice(i, 1)[0];
     p.updatedAt = Date.now();
     persist();
+    if (removido?.type === "pdf") removePdfCopy(removido.payload?.path);
   };
 
   const moveItem = (from: number, to: number) => {
@@ -267,6 +339,39 @@ export const useProgramStore = defineStore("program", () => {
   const touch = () => {
     if (currentProgram.value) currentProgram.value.updatedAt = Date.now();
     persist();
+  };
+
+  /** Tema da programação para as músicas ou para a Bíblia (null = sem tema). */
+  const setProgramPreset = (programId: string, presetId: string | null, kind: "song" | "bible" = "song") => {
+    const p = programs.value.find((x) => x._id === programId);
+    if (!p) return;
+    if (kind === "bible") p.biblePresetId = presetId;
+    else p.presetId = presetId;
+    p.updatedAt = Date.now();
+    persist();
+  };
+
+  /**
+   * Tema a aplicar ao apresentar o item (só músicas e Bíblia), por prioridade:
+   * 1. o escolhido no próprio item da programação;
+   * 2. na música, o tema fixado nela e o automático por tag vêm antes do da programação —
+   *    nesses casos devolve null e fica o que a tela da música já aplicou;
+   * 3. o tema da programação (o das músicas ou o da Bíblia, conforme o item).
+   * Chamar depois de carregar a música (as tags vêm da música ativa).
+   */
+  const themeForItem = (item: ProgramItem, program?: Program | null): string | null => {
+    if (item.type !== "song" && item.type !== "bible") return null;
+    if (item.presetId) return item.presetId;
+    const p = program ?? programs.value.find((x) => x.items.some((it) => it.id === item.id)) ?? null;
+    if (item.type === "bible") return p?.biblePresetId || null;
+    if (!p?.presetId) return null;
+    if (item.type === "song") {
+      const themes = usePresentationStore();
+      const songId = item.payload?._id || item.payload?.id;
+      if (songId && themes.savedPresetBySong[songId]) return null;                       // tema fixado na música
+      if (themes.findTagTheme(useMusicPresentationStore().activeSongTags)) return null;   // tema por tag
+    }
+    return p.presetId;
   };
 
   // Tema (preset) por música — item 3
@@ -300,6 +405,18 @@ export const useProgramStore = defineStore("program", () => {
   };
 
   // Editar o texto da passagem bíblica
+  /** Troca o PDF de um item pelo arquivo escolhido. */
+  const replacePdf = async (itemId: string, sourcePath: string) => {
+    const it = findItem(itemId);
+    if (!it || it.type !== "pdf") return;
+    const antigo = it.payload?.path;
+    const novo = pdfToItem(await savePdfCopy(sourcePath));
+    it.title = novo.title;
+    it.payload = novo.payload;
+    touch();
+    removePdfCopy(antigo);
+  };
+
   const updateBibleText = (itemId: string, text: string) => {
     const it = findItem(itemId);
     if (!it || it.type !== "bible") return;
@@ -421,6 +538,8 @@ export const useProgramStore = defineStore("program", () => {
     addSong,
     addMedia,
     addBible,
+    addPdf,
+    readPdfItem,
     addItem,
     removeItem,
     moveItem,
@@ -428,7 +547,10 @@ export const useProgramStore = defineStore("program", () => {
     setItemPreset,
     replaceSong,
     replaceMedia,
+    replacePdf,
     updateBibleText,
+    setProgramPreset,
+    themeForItem,
     songToItem,
     mediaToItem,
     bibleToItem,

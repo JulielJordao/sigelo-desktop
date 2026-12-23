@@ -5,6 +5,7 @@ import { useSongCacheStore } from '../../stores/songCacheStore';
 import { useLocalGroupStore } from '../../stores/localGroupStore';
 import type { SongCache } from '../../stores/songCacheStore';
 import ModalLocalSong from '../songs/ModalLocalSong.vue';
+import { useFavoriteStore } from '../../stores/favoriteStore';
 
 const props = defineProps<{
   songs: Array<SongCache>;
@@ -14,6 +15,7 @@ const props = defineProps<{
 const musicStore = useMusicPresentationStore();
 const songCacheStore = useSongCacheStore();
 const localGroupStore = useLocalGroupStore();
+const favoriteStore = useFavoriteStore();
 
 // Só repertório local permite adicionar/editar/excluir músicas
 const isLocal = computed(() => musicStore.isCurrentGroupLocal);
@@ -144,6 +146,12 @@ const doDeleteSong = async () => {
           <v-list-item-title class="text-body-2 font-weight-medium">
             {{ song.fullName }}
           </v-list-item-title>
+          <!-- favorita da conta (marcada no site ou nos apps) -->
+          <template v-if="favoriteStore.isFavorite(song.id)" v-slot:append>
+            <v-icon icon="mdi-star" size="small" color="amber-darken-2" aria-label="Favorita">
+              <v-tooltip activator="parent" location="top" open-delay="300">Favorita</v-tooltip>
+            </v-icon>
+          </template>
         </v-list-item>
 
         <div v-if="filteredSongs.length === 0" class="text-center pa-4 text-caption text-grey">

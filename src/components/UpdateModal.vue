@@ -62,7 +62,7 @@ const handleDismiss = () => {
         </div>
       </div>
 
-      <v-card-text class="pa-4" style="max-height: 420px; overflow-y: auto;">
+      <v-card-text class="pa-4" style="max-height: min(420px, 50vh); overflow-y: auto;">
 
         <!-- Notas do CHANGELOG renderizadas em markdown -->
         <div v-if="updaterStore.state === 'available'">

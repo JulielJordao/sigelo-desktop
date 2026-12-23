@@ -204,6 +204,10 @@ export const useRemoteControlStore = defineStore('remoteControl', () => {
     pdfController = controller;
   };
 
+  /** Abre um PDF no apresentador de PDF (ex.: item PDF da programação). */
+  const openPdfData = async (data: Uint8Array, name: string, project = false): Promise<boolean> =>
+    pdfController ? pdfController.openData(data, name, project) : false;
+
   const setPdfState = (s: PdfRemoteState) => {
     pdf.value = { isOpen: s.isOpen, isLoading: s.isLoading, fileName: s.fileName, page: s.page, total: s.total };
     pdfPages = s.pages;
@@ -318,9 +322,11 @@ export const useRemoteControlStore = defineStore('remoteControl', () => {
   const presentProgramItem = async (item: ProgramItem, project: boolean) => {
     if (item.type === 'song') {
       if (!item.payload?._id) item.payload._id = item.payload?.id;
-      await songCacheStore.getFilesFromSongs([item.payload]);
+      // a letra vem do computador quando já está salva (arquivos só se precisar)
       await musicStore.setCustomSong(item.payload);
-      if (item.presetId) presetStore.applyPreset(item.presetId);
+      // tema da música ou, sem ele, o da programação
+      const tema = programStore.themeForItem(item);
+      if (tema) presetStore.applyPreset(tema);
       if (project) {
         await waitFor(() => songSlides.value.length > 0, 4000);
         await nextTick();
@@ -330,7 +336,13 @@ export const useRemoteControlStore = defineStore('remoteControl', () => {
     } else if (item.type === 'media') {
       // No celular não há prévia: projeta direto.
       await projectMedia(item.payload);
+    } else if (item.type === 'pdf') {
+      const data = await programStore.readPdfItem(item);
+      if (data) await openPdfData(data, item.payload?.name || item.title, project);
     } else if (item.type === 'bible') {
+      const tema = programStore.themeForItem(item);
+      const preset = tema ? presetStore.presets.find((p: any) => p.id === tema) : null;
+      if (preset) bibleStore.applyTheme(preset);
       const r = item.payload?.ref || {};
       await tauriEmit('open-bible', {
         book: r.book,
@@ -708,6 +720,7 @@ export const useRemoteControlStore = defineStore('remoteControl', () => {
     registerSlideController,
     setSongSlides,
     registerPdfController,
+    openPdfData,
     setPdfState,
   };
 });

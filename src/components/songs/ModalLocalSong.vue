@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { SONG_TAGS } from '../../utils/songTags';
 import { ref, computed, nextTick, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { useLocalGroupStore } from '../../stores/localGroupStore';
 import type { SongCache } from '../../stores/songCacheStore';
 import { parseOpenLyrics } from '../../utils/openLyricsParser';
 import { useMenuStore } from '../../stores/menuStore';
+import { stripLyricMarkup } from '../../utils/lyricMarkup';
 
 const localGroupStore = useLocalGroupStore();
 const menuStore = useMenuStore();
@@ -15,84 +17,7 @@ const tones = [
   'C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B',
   'Cm', 'C#m', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'A#m', 'Bbm', 'Bm',
 ];
-const songTags = ["Adoração",
-    "Advento",
-    "Aliança",
-    "Alegria",
-    "Amor",
-    "Aniversário",
-    "Arrependimento",
-    "Ascenção",
-    "Avivamento",
-    "Batismo",
-    "Benção",
-    "Bíblia",
-    "Cantos Litúrgicos",
-    "Comunhão",
-    "Confiança",
-    "Confissão",
-    "Consolo",
-    "Criação",
-    "Crianças",
-    "Datas Especiais",
-    "Dependência de Deus",
-    "Epifania",
-    "Esperança",
-    "Esperar em Deus",
-    "Evangelho",
-    "Família",
-    "Fé e Justificação",
-    "Graça",
-    "Gratidão",
-    "Igreja",
-    "Jesus, o Redentor",
-    "Jovens",
-    "Juízo Final e Vida Eterna",
-    "Lar Cristão",
-    "Louvor",
-    "Luz",
-    "Manhã",
-    "Matrimônio",
-    "Meios da Graça",
-    "Ministério – Ordenação e Instalação",
-    "Missão",
-    "Morte",
-    "Morte e Sepultamento",
-    "Natal",
-    "Noite",
-    "Obediência",
-    "Oferta",
-    "Oração",
-    "Páscoa",
-    "Paixão e Morte",
-    "Palavra de Deus",
-    "Passagem de ano",
-    "Pátria",
-    "Pentecostes",
-    "Perdão",
-    "Povo de Deus",
-    "Proteção",
-    "Proteção – Viagem",
-    "Quebrantamento",
-    "Quaresma",
-    "Reconsagração",
-    "Reforma",
-    "Redenção",
-    "Refeição",
-    "Sabedoria",
-    "Salmo",
-    "Salvação",
-    "Santa Ceia",
-    "Santidade",
-    "Santificação",
-    "Servir",
-    "Temor do Senhor",
-    "Templo",
-    "Trabalho",
-    "Trindade",
-    "Vida Cristã",
-    "Vida Eterna",
-    "Volta de Jesus"];
+const songTags = SONG_TAGS;
 
 const emit = defineEmits<{ (e: 'saved', song: SongCache, mode: 'create' | 'edit'): void }>();
 
@@ -410,7 +335,8 @@ const unindentChorus = () => applyToSelectedLines(line => line.replace(/^ {1,5}/
 
 // --- Pré-visualização: blocos separados por linha em branco ---
 const previewBlocks = computed(() => {
-  return (formData.value.lyric || '')
+  // Igual à projeção: marcações de visual (<...>) não aparecem
+  return stripLyricMarkup(formData.value.lyric || '')
     .split(/\n\s*\n/)
     .map(b => b.replace(/\n+$/, ''))
     .filter(b => b.trim() !== '')

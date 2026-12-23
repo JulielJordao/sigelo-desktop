@@ -10,12 +10,14 @@ import { useConnectionStore } from './statusConnectionStore';
 import type { Song } from '../types/song';
 import { useLocalGroupStore } from './localGroupStore';
 import { useUserStore } from './userStore';
+import { stripLyricMarkup } from '../utils/lyricMarkup';
 
 export interface SongGroupCache {
     id: string,
     label: string
     songs: SongCache[],
-    songsUpdatedAt?: Date
+    /** Data da versão do servidor que está no cache (lastServerUpdate da última sincronização). */
+    songsUpdatedAt?: Date | string
 }
 
 export interface SongCache {
@@ -173,6 +175,7 @@ export const useSongCacheStore = defineStore('songCache', () => {
         if (index != -1) {
             listSongGroups.value[index].label = songGroups.label;
             listSongGroups.value[index].songs = songGroups.songs;
+            if (songGroups.songsUpdatedAt) listSongGroups.value[index].songsUpdatedAt = songGroups.songsUpdatedAt;
         } else {
             listSongGroups.value.push(songGroups);
         }
@@ -225,8 +228,10 @@ export const useSongCacheStore = defineStore('songCache', () => {
             await tauriStore.set('secureData', encryptedString);
             await tauriStore.save();
 
+            // Só a data da versão que realmente está no cache. Antes os grupos sem data recebiam "agora",
+            // e o servidor passava a responder que não havia nada novo (o cache nunca atualizava).
             listSongGroups.value.forEach(it => {
-                setLastUpdate(it.id, it.songsUpdatedAt ?? new Date())
+                if (it.songsUpdatedAt) setLastUpdate(it.id, it.songsUpdatedAt)
             })
 
         } catch (error) {
@@ -360,7 +365,7 @@ export const useSongCacheStore = defineStore('songCache', () => {
                     if (normalize(song.fullName ?? '').includes(q)) matches.push({ ...song });
                     return;
                 }
-                const snippet = buildSnippet(song.lyric ?? '', q);
+                const snippet = buildSnippet(stripLyricMarkup(song.lyric ?? ''), q);
                 if (snippet) matches.push({ ...song, snippet });
             });
 

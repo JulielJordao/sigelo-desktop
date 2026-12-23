@@ -35,10 +35,10 @@ const confirmProject = () => {
                 <v-btn icon="mdi-close" variant="text" @click="isOpen = false"></v-btn>
             </v-toolbar>
 
-            <div class="bg-black d-flex align-center justify-center position-relative" style="height: 320px;">
+            <div class="bg-black d-flex align-center justify-center position-relative" style="height: min(320px, 50vh);">
                 <SmartVideo v-if="file.isVideo" :src="file.url" class="w-100 h-100 object-cover"
                     controls preload="metadata" autoplay no-audio muted></SmartVideo>
-                <v-img v-else :src="file.url" contain height="320" width="100%"></v-img>
+                <v-img v-else :src="file.url" contain height="100%" width="100%"></v-img>
 
                 <v-chip v-if="file.isVideo" size="x-small" color="black" variant="flat"
                     class="position-absolute" style="bottom: 8px; left: 8px; opacity: 0.85;"
