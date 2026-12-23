@@ -31,6 +31,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 - Cadastro de músicas locais
 
 ---
+## [0.9.37] - 2026-12-23
+
+- Ajustado tamanho da tela mínimo da janela e tamanho renderizado na abertura do programa
+- Adicionado a opção de dividir a projeção em partes.
+- Adicionado o editor de letras manual e local para músicas importadas da internet.
+- Adicionado o seleção automática de temas por categoria.
+- Ajustado pequenos problemas gerados por escala no windows.
+- Adicionado o comportamento de monitorar a tela de projeção para permitir outros programas poderem assumir o controle.
+- Adicionado a opção PDF na tela de programação.
+- Ajustado a velocidade de carregamento de músicas da programação.
+
 ## [0.9.35] - 2026-11-01
 - Ajuste para funcionar o controle de sessão na web.
 - Ajustes nos atalhos.
