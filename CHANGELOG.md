@@ -32,7 +32,6 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 ## [0.9.37] - 2026-12-23
-
 - Ajustado tamanho da tela mínimo da janela e tamanho renderizado na abertura do programa
 - Adicionado a opção de dividir a projeção em partes.
 - Adicionado o editor de letras manual e local para músicas importadas da internet.
