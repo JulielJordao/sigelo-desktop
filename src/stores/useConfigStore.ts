@@ -5,6 +5,7 @@ import { load } from '@tauri-apps/plugin-store';
 import { emit } from '@tauri-apps/api/event';
 import { ask } from '@tauri-apps/plugin-dialog';
 import type { Store } from '@tauri-apps/plugin-store';
+import { defaultSlices, mainContentRatio, type SlicesConfig } from '../utils/slices';
 
 export const useConfigStore = defineStore('config', () => {
   // Estado que controla se o Modal está aberto
@@ -51,7 +52,10 @@ export const useConfigStore = defineStore('config', () => {
     marginRight: 0,
 
     // Produtividade
-    activeTheme: 'Padrão'
+    activeTheme: 'Padrão',
+
+    // Fatias da projeção (painéis de LED): a saída dividida em regiões com conteúdos próprios
+    slices: defaultSlices() as SlicesConfig
   }
 
   const autoSave = ref(true)
@@ -85,7 +89,11 @@ export const useConfigStore = defineStore('config', () => {
       const savedConfig = await tauriStore.get<{ [key: string]: any }>('app_config');
 
       if (savedConfig) {
-        settings.value = { ...defaultSettings, ...savedConfig };
+        settings.value = {
+          ...defaultSettings,
+          ...savedConfig,
+          slices: { ...defaultSlices(), ...(savedConfig.slices || {}) }
+        };
       }
     } catch (error) {
       console.error("Erro ao carregar as configurações do disco:", error);
@@ -135,6 +143,9 @@ export const useConfigStore = defineStore('config', () => {
     return 16 / 9;
   });
 
+  /** Proporção do conteúdo principal (a da fatia principal, com as fatias ligadas). */
+  const contentRatio = computed(() => mainContentRatio(screenRatio.value, settings.value.slices));
+
   const getSize = computed(() => {
     const sett = settings.value
 
@@ -175,6 +186,7 @@ export const useConfigStore = defineStore('config', () => {
     settings,
     autoSave,
     screenRatio,
+    contentRatio,
     getSize,
     openDialog,
     closeDialog,

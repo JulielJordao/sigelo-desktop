@@ -11,6 +11,8 @@ import { useMenuStore } from '../../stores/menuStore';
 import { emitTo } from '@tauri-apps/api/event';
 import CacheCleanerDialog from './CacheCleanerDialog.vue';
 import ShortcutEditor from './ShortcutEditor.vue';
+import SlicesEditor from './SlicesEditor.vue';
+import { defaultSlices, slicesActive, type SlicesConfig } from '../../utils/slices';
 import type { StageChordRenderMode } from '../../premium-modules/stage-monitor/utils/chordProStage';
 
 const presentationStore = usePresentationStore()
@@ -381,6 +383,29 @@ const resetToDefaults = async () => {
   }
 }
 
+// ── Fatias da projeção (painéis de LED) ──
+// Aplicam na hora (a projeção atualiza ao vivo) e ficam também no rascunho local do modal,
+// para o "Salvar" não desfazer o que foi aplicado.
+const showSlicesEditor = ref(false)
+const ensureSlices = (): SlicesConfig => {
+  if (!localSettings.value.slices) localSettings.value.slices = defaultSlices()
+  return localSettings.value.slices
+}
+const applySlices = (cfg: SlicesConfig) => {
+  localSettings.value.slices = JSON.parse(JSON.stringify(cfg))
+  configStore.settings.slices = JSON.parse(JSON.stringify(cfg))
+}
+const toggleSlices = (on: boolean | null) => {
+  const cfg = ensureSlices()
+  if (on && !cfg.items?.length) { showSlicesEditor.value = true; return }
+  applySlices({ ...cfg, enabled: !!on })
+}
+const slicesSummary = () => {
+  const cfg = localSettings.value.slices as SlicesConfig | undefined
+  if (!slicesActive(cfg)) return cfg?.items?.length ? `${cfg.items.length} fatia(s) configurada(s), desligadas` : 'Nenhuma fatia configurada'
+  return `${cfg!.items.length} fatia(s) ativas`
+}
+
 const isSimplified = ref(true)
 const isLayoutModalOpen = ref(false)
 const isTutorialModalOpen = ref(false)
@@ -582,6 +607,28 @@ const engineOptions = [
                 </v-card>
               </div>
             </v-expand-transition>
+
+            <v-card variant="outlined" class="pa-4 rounded-lg mt-2 mb-4">
+              <div class="d-flex align-center flex-wrap ga-3">
+                <v-icon color="primary">mdi-view-dashboard-variant-outline</v-icon>
+                <div style="flex: 1 1 240px; min-width: 0;">
+                  <p class="text-subtitle-2 font-weight-bold mb-0">Fatias da projeção</p>
+                  <p class="text-caption text-medium-emphasis mb-0">
+                    Divida a tela em regiões com conteúdos diferentes ao mesmo tempo — ideal para painéis de LED.
+                    · {{ slicesSummary() }}
+                  </p>
+                </div>
+                <v-switch :model-value="!!localSettings.slices?.enabled" color="primary" hide-details inset
+                  density="compact" class="flex-grow-0" @update:model-value="toggleSlices" />
+                <v-btn color="primary" variant="tonal" prepend-icon="mdi-pencil-ruler" @click="showSlicesEditor = true">
+                  Editar fatias
+                </v-btn>
+              </div>
+            </v-card>
+
+            <SlicesEditor v-model="showSlicesEditor" :slices="localSettings.slices || { enabled: false, items: [] }"
+              :ratio="configStore.screenRatio" :output-width="localSettings.width" :output-height="localSettings.height"
+              @apply="applySlices" />
 
             <v-card variant="tonal" class="pa-4 rounded-lg mt-2">
               <p class="text-subtitle-2 font-weight-bold mb-2">Filtro Escurecedor de Fundo</p>

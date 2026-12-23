@@ -256,7 +256,7 @@ watch(isPresetModalOpen, (newVal) => {
 
                             <SlidePreview :design="preset.design"
                                 :textStyle="preset.textStyles[songInfo.getCurrentSlideType]"
-                                :text="songInfo.currentSlide.text" :screenRatio="configStore.screenRatio"
+                                :text="songInfo.currentSlide.text" :screenRatio="configStore.contentRatio"
                                 :editable="false" style="border-radius: 0;" :isFixedPreview="true"
                                 :class="{ 'opacity-50': isDeleteMode }" :pauseVideo="true"
                                 :isCoverSlide="songInfo.getCurrentSlideType === 'titulo'" />

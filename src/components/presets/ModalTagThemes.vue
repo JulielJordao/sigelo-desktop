@@ -168,7 +168,7 @@ const save = () => {
                   @click="openPicker(i)" @keydown.enter="openPicker(i)">
                   <SlidePreview v-if="presetById(rule.presetId)" :design="presetById(rule.presetId)!.design"
                     :textStyle="previewStyle(presetById(rule.presetId))" :text="previewText"
-                    :screenRatio="configStore.screenRatio" :editable="false" :isFixedPreview="true"
+                    :screenRatio="configStore.contentRatio" :editable="false" :isFixedPreview="true"
                     :pauseVideo="true" style="border-radius: 0; pointer-events: none;" />
                   <div v-else class="theme-thumb-empty">
                     <v-icon size="20">mdi-palette-outline</v-icon>
@@ -178,7 +178,7 @@ const save = () => {
               <v-card class="pa-2 theme-pop" width="380" elevation="8">
                 <SlidePreview v-if="presetById(rule.presetId)" :design="presetById(rule.presetId)!.design"
                   :textStyle="previewStyle(presetById(rule.presetId))" :text="previewText"
-                  :screenRatio="configStore.screenRatio" :editable="false" :isFixedPreview="true"
+                  :screenRatio="configStore.contentRatio" :editable="false" :isFixedPreview="true"
                   :pauseVideo="true" />
                 <div class="text-caption font-weight-bold mt-2 px-1">{{ presetById(rule.presetId)?.name }}</div>
               </v-card>

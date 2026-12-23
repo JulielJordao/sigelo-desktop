@@ -923,7 +923,7 @@ const updateCurrentPreset = async () => {
 
             <div class="bg-black d-flex align-center justify-center relative flex-shrink-0 preview-wrapper">
                 <SlidePreview :design="design" :textStyle="currentActiveStyle" :text="currentSlideText"
-                    :screenRatio="configStore.screenRatio" :editable="currentTab === 'posicao'"
+                    :screenRatio="configStore.contentRatio" :editable="currentTab === 'posicao'"
                     :isCoverSlide="songInfo.getCurrentSlideType === 'titulo'"
                     :autoFontSize="infoPresentationStore.autoFontSize" @update-layout="handleLayoutUpdate"
                     @update-font-size="handleFontSizeUpdate" />

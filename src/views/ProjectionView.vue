@@ -13,6 +13,8 @@ import { useConfigStore } from '../stores/useConfigStore';
 
 import SmartVideo from '../components/SmartVideo.vue';
 import { cleanSlideText } from "../utils/convertData";
+import { convertFileSrc } from '@tauri-apps/api/core';
+import { cleanSlices, slicesActive, type SliceItem } from '../utils/slices';
 
 const isDev = import.meta.env.DEV;
 
@@ -84,14 +86,76 @@ let unlistenUpdateConfig: UnlistenFn | null = null;
 const videoRef = ref<any>(null);
 const bibleDataPayload = ref<any>(null);
 
+// ═════════════════════════════════════════════════════════════════════════
+// FATIAS DA PROJEÇÃO (Display Slices)
+// ─────────────────────────────────────────────────────────────────────────
+// Com as fatias ligadas, a saída vira um quadro com várias regiões: a projeção principal (pode se
+// repetir em mais de uma fatia), uma mídia fixa da fatia ou um texto fixo. Desligadas, há uma única
+// "fatia" do tamanho da tela e a projeção fica exatamente como antes.
+// O vídeo da projeção principal toca com som só na primeira fatia principal (a que o controle de
+// mídia comanda); as cópias tocam mudas e acompanham o tempo dela.
+// ═════════════════════════════════════════════════════════════════════════
+const FULL_SLICE: SliceItem = { id: 'full', name: '', type: 'main', x: 0, y: 0, w: 100, h: 100 };
+const slicesOn = computed(() => slicesActive(configStore.settings.slices));
+const renderSlices = computed<SliceItem[]>(() =>
+    slicesOn.value ? cleanSlices(configStore.settings.slices?.items) : [FULL_SLICE]);
+const primaryMainId = computed(() => renderSlices.value.find((s) => s.type === 'main')?.id ?? null);
+
+const sliceStyle = (s: SliceItem) => ({
+    left: `${s.x}%`, top: `${s.y}%`, width: `${s.w}%`, height: `${s.h}%`,
+});
+
+const sliceMediaUrl = (s: SliceItem) => {
+    const m = s.media;
+    if (!m) return '';
+    if (m.path) { try { return convertFileSrc(m.path); } catch { /* cai na url salva */ } }
+    return m.url || '';
+};
+
+const sliceTextStyle = (s: SliceItem) => {
+    const t = s.text;
+    return {
+        backgroundColor: t?.bgColor || '#000000',
+        color: t?.color || '#FFFFFF',
+        fontFamily: `'${t?.fontFamily || 'Inter'}', sans-serif`,
+        fontSize: `${t?.fontSize ?? 30}cqh`,
+        fontWeight: t?.bold ? 'bold' : 'normal',
+        textAlign: (t?.align || 'center') as any,
+        justifyContent: t?.align === 'left' ? 'flex-start' : t?.align === 'right' ? 'flex-end' : 'center',
+    };
+};
+
+const setPrimaryVideo = (el: any) => { videoRef.value = el; };
+
+const mirrorVideos = new Map<string, any>();
+const setMirrorVideo = (id: string, el: any) => {
+    if (el) mirrorVideos.set(id, el); else mirrorVideos.delete(id);
+};
+
+let _mirrorSyncInterval: ReturnType<typeof setInterval> | null = null;
+const _syncMirrors = () => {
+    if (!mirrorVideos.size || projectionType.value !== 'media') return;
+    const main = _getVideoTime();
+    if (!main) return;
+    mirrorVideos.forEach((m) => {
+        const t = _getVideoTime(m);
+        if (!t) return;
+        try {
+            if (Math.abs(t.ct - main.ct) > 0.3) m.seek ? m.seek(main.ct) : (m.currentTime = main.ct);
+            if (main.playing && !t.playing) m.play?.();
+            if (!main.playing && t.playing) m.pause?.();
+        } catch { /* cópia ainda carregando */ }
+    });
+};
+
 // ─── Nome da janela principal (ajuste se seu tauri.conf.json usa outro) ──
 const MAIN_WINDOW_LABEL = 'main';
 
 // ═════════════════════════════════════════════════════════════════════════
 // HELPER: Lê currentTime/duration/paused do vídeo (SmartVideo ou nativo)
 // ═════════════════════════════════════════════════════════════════════════
-function _getVideoTime(): { ct: number; dur: number; playing: boolean } | null {
-    const wrapper = videoRef.value;
+function _getVideoTime(w: any = videoRef.value): { ct: number; dur: number; playing: boolean } | null {
+    const wrapper = w;
     if (!wrapper) return null;
 
     // Tenta pegar o elemento <video> nativo diretamente
@@ -279,11 +343,12 @@ onMounted(async () => {
     });
 
     unlistenScroll = await listen<ScrollPayload>('sync-pdf-scroll', (event) => {
-        const wrapper = document.getElementById('pdf-wrapper');
-        if (!wrapper) return;
+        // Com fatias, o PDF pode aparecer em mais de uma fatia: rola todas as cópias
         const { x, y } = event.payload;
-        wrapper.scrollTop = y * (wrapper.scrollHeight - wrapper.clientHeight);
-        wrapper.scrollLeft = x * (wrapper.scrollWidth - wrapper.clientWidth);
+        document.querySelectorAll<HTMLElement>('[id="pdf-wrapper"]').forEach((wrapper) => {
+            wrapper.scrollTop = y * (wrapper.scrollHeight - wrapper.clientHeight);
+            wrapper.scrollLeft = x * (wrapper.scrollWidth - wrapper.clientWidth);
+        });
     });
 
     unlistenMedia = await listen<MediaFile>('project-media', async (event) => {
@@ -439,6 +504,9 @@ onMounted(async () => {
 
     // Inicia sync de tempo para a janela principal
     _startTimeSync();
+
+    // Cópias do vídeo principal nas fatias acompanham o tempo do vídeo com som
+    _mirrorSyncInterval = setInterval(_syncMirrors, 500);
 });
 
 const handleKeyDown = async (event: KeyboardEvent) => {
@@ -459,6 +527,8 @@ const timerBackgroundStyle = computed(() => {
 });
 
 onUnmounted(() => {
+    if (_mirrorSyncInterval) clearInterval(_mirrorSyncInterval);
+    mirrorVideos.clear();
     if (unlistenUpdate) unlistenUpdate();
     if (unlistenScroll) unlistenScroll();
     if (unlistenMedia) unlistenMedia();
@@ -490,6 +560,10 @@ onUnmounted(() => {
             paddingRight: `${configStore.settings.marginRight}%`,
             boxSizing: 'border-box'
         }">
+
+            <div class="slices-area">
+            <div v-for="sl in renderSlices" :key="sl.id" class="slice-box" :style="sliceStyle(sl)">
+            <template v-if="sl.type === 'main'">
 
             <div v-if="projectionType === 'html'" v-html="htmlContent" class="h-100 w-100"></div>
 
@@ -573,10 +647,14 @@ onUnmounted(() => {
             <!-- ═══════════════ VÍDEO PRINCIPAL DA MÍDIA ═══════════════ -->
             <!-- Emite TODOS os eventos relevantes para sync imediato -->
             <div v-else-if="projectionType === 'media' && currentMedia" class="media-fullscreen-container">
-                <SmartVideo v-if="currentMedia.isVideo" ref="videoRef" :src="currentMedia.url" autoplay
+                <SmartVideo v-if="currentMedia.isVideo && sl.id === primaryMainId" :ref="setPrimaryVideo"
+                    :src="currentMedia.url" autoplay
                     class="w-100 h-100" :style="{ width: '100%', height: '100%' }"
                     @loadedmetadata="onVideoLoadedMetadata" @play="onVideoPlay" @playing="onVideoPlay"
                     @pause="onVideoPause" @seeked="onVideoSeeked" @ended="onVideoEnded" />
+                <SmartVideo v-else-if="currentMedia.isVideo" :ref="(el: any) => setMirrorVideo(sl.id, el)"
+                    :src="currentMedia.url" autoplay muted no-audio
+                    class="w-100 h-100" :style="{ width: '100%', height: '100%' }" />
                 <img v-else :src="currentMedia.url" class="w-100 h-100 object-fit-contain" />
             </div>
 
@@ -666,6 +744,26 @@ onUnmounted(() => {
             </div>
 
             <div v-else class="w-100 h-100 bg-black"></div>
+
+            </template>
+
+            <!-- Fatia com mídia fixa própria (imagem ou vídeo em loop, sem som) -->
+            <div v-else-if="sl.type === 'media'" class="w-100 h-100 bg-black">
+                <template v-if="sliceMediaUrl(sl)">
+                    <SmartVideo v-if="sl.media?.isVideo" :key="sliceMediaUrl(sl)" :src="sliceMediaUrl(sl)" autoplay
+                        loop muted no-audio :object-fit="sl.fit || 'cover'" style="width: 100%; height: 100%;" />
+                    <img v-else :src="sliceMediaUrl(sl)"
+                        :style="{ width: '100%', height: '100%', objectFit: sl.fit || 'cover', display: 'block' }" />
+                </template>
+            </div>
+
+            <!-- Fatia com texto fixo -->
+            <div v-else class="slice-text" :style="sliceTextStyle(sl)">
+                <span>{{ sl.text?.content }}</span>
+            </div>
+
+            </div>
+            </div>
 
             <transition name="fade">
                 <div v-if="noticeStore.isActive && noticeStore.text" class="notice-overlay" :class="[
@@ -866,6 +964,32 @@ onUnmounted(() => {
     overflow: hidden;
     background-color: #000;
     container-type: inline-size;
+}
+
+/* Fatias: área útil (já com as margens da saída) e cada fatia posicionada em % dela.
+   Cada fatia é um container: as medidas em cqi/cqh do conteúdo ficam relativas à fatia. */
+.slices-area {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.slice-box {
+    position: absolute;
+    overflow: hidden;
+    container-type: size;
+}
+
+.slice-text {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    padding: 0 4cqw;
+    box-sizing: border-box;
+    line-height: 1.15;
+    white-space: pre-wrap;
+    overflow: hidden;
 }
 
 .slide-root-container {
