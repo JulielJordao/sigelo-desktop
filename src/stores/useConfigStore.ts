@@ -55,7 +55,12 @@ export const useConfigStore = defineStore('config', () => {
     activeTheme: 'Padrão',
 
     // Fatias da projeção (painéis de LED): a saída dividida em regiões com conteúdos próprios
-    slices: defaultSlices() as SlicesConfig
+    slices: defaultSlices() as SlicesConfig,
+
+    // Vigia da projeção: avisa quando outro programa cobre a tela do telão
+    projectionGuard: true,
+    // Mantém a projeção acima das outras janelas (nunca no mesmo monitor do Sigelo)
+    projectionKeepOnTop: false
   }
 
   const autoSave = ref(true)

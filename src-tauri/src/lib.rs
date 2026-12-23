@@ -119,6 +119,10 @@ pub fn run() {
             crate::commands::projection::prepare_projection_window,
             crate::commands::projection::toggle_projection_visibility,
             crate::commands::projection::close_stage_window,
+            crate::projection::guard::bring_projection_to_front,
+            crate::projection::guard::retake_projection_if_covered,
+            crate::projection::guard::set_projection_guard,
+            crate::projection::guard::set_projection_keep_on_top,
             crate::commands::openlyrics::pick_openlyrics_files,
             crate::commands::itunes::search_itunes,
             crate::commands::lyrics::fetch_lyrics,
@@ -228,6 +232,8 @@ pub fn run() {
                 }
             }
             crate::monitors::watch::start_monitor_watcher(app.handle().clone());
+            // Avisa quando outro programa cobre a tela de projeção
+            crate::projection::guard::start_projection_guard(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())

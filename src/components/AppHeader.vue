@@ -17,6 +17,7 @@ import { exit } from '@tauri-apps/plugin-process'
 
 import { ask } from '@tauri-apps/plugin-dialog';
 import NoticeManager from './header/NoticeManager.vue';
+import ProjectionGuard from './header/ProjectionGuard.vue';
 import TimerManager from './timer/TimerManager.vue';
 import LiveMediaController from './media/LiveMediaController.vue';
 import TransmissionMenu from '../premium-modules/transmission/TransmissionMenu.vue';
@@ -254,6 +255,9 @@ onUnmounted(() => {
     <v-spacer data-tauri-drag-region class="z-10"></v-spacer>
 
     <div class="z-10 d-flex align-center" :class="isMac ? '' : 'mr-4'">
+
+      <!-- Outro programa cobriu a tela de projeção: o operador só confirma -->
+      <ProjectionGuard />
 
       <v-tooltip location="bottom">
         <template v-slot:activator="{ props }">

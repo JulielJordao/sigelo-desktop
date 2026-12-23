@@ -25,6 +25,9 @@ pub fn update_projection(app: AppHandle, html: String, target_monitor: Option<St
     // 1. Atualiza o conteúdo HTML
     render_html(&app, html);
 
+    // Projetar pelo Sigelo retoma o telão se outro programa estiver nele
+    crate::projection::guard::retake_if_covered(&app);
+
     let main_had_focus = main_has_focus(&app);
 
     // 2. Manipulação da janela — só quando algo precisa mudar. Antes isto

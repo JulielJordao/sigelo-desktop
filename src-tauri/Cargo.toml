@@ -56,3 +56,15 @@ tauri-plugin-notification = "2"
 scraper = "0.27.0"
 # QR code do controle remoto (pareamento do celular)
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+
+# Vigia da projeção: descobre qual programa está ocupando a tela de projeção.
+# Windows: percorre as janelas na ordem da pilha (de cima para baixo) com a API Win32.
+# (No macOS usa direto o CoreGraphics do sistema, sem dependência extra.)
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Threading",
+    "Win32_Graphics_Dwm",
+] }
+

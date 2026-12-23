@@ -33,6 +33,10 @@ export const useStatusPresentationStore = defineStore('statusPresentation', () =
   }
 
   const setNewPresentation = async (type: TypeApresentation, selectedMonitor: string) => {
+    // "Quem projeta por último fica com o telão": se outro programa (PowerPoint, SPresenter…)
+    // estiver ocupando a tela de projeção, ela volta para a frente.
+    invoke('retake_projection_if_covered').catch(() => { });
+
     if(status.value.isPresentation == 'none') {
       try {
         await invoke('prepare_projection_window', { targetMonitor: selectedMonitor })

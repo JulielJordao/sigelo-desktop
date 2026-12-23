@@ -37,7 +37,7 @@
         "resizable": true,
         "visible": false, 
         "fullscreen": false,
-        "alwaysOnTop": true
+        "alwaysOnTop": false
       },
       {
         "label": "stage",

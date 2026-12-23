@@ -19,7 +19,7 @@ const presentationStore = usePresentationStore()
 const theme = useTheme();
 
 const configStore = useConfigStore();
-const { isDialogOpen, settings } = storeToRefs(configStore);
+const { isDialogOpen } = storeToRefs(configStore);
 const menuStore = useMenuStore()
 
 const toggleTheme = () => {
@@ -56,19 +56,19 @@ const cacheFolderPath = ref('');
 
 // --- OPÇÕES ESTÁTICAS PARA OS SELECTS ---
 const aspectOptions = [
-  { title: '16:9 (Widescreen - Padrão)', value: '16:9' },
-  { title: '4:3 (Projetores Antigos)', value: '4:3' },
-  { title: 'Livre / Customizado', value: 'custom' }
+  { title: '16:9 · Widescreen', value: '16:9' },
+  { title: '4:3 · Projetor antigo', value: '4:3' },
+  { title: 'Livre / personalizado', value: 'custom' }
 ];
 
 const transitionOptions = [
-  { title: 'Esmaecimento (Fade)', value: 'fade' },
-  { title: 'Corte Seco (Sem animação)', value: 'none' },
-  { title: 'Deslizar Vertical', value: 'slide' },
-  { title: 'Deslizar Horizontal', value: 'slide-h' },
-  { title: 'Zoom Suave', value: 'zoom' },
-  { title: 'Desfoque (Blur)', value: 'blur' },
-  { title: 'Subida Suave', value: 'rise' }
+  { title: 'Esmaecer (fade)', value: 'fade' },
+  { title: 'Corte seco', value: 'none' },
+  { title: 'Deslizar vertical', value: 'slide' },
+  { title: 'Deslizar horizontal', value: 'slide-h' },
+  { title: 'Zoom suave', value: 'zoom' },
+  { title: 'Desfoque (blur)', value: 'blur' },
+  { title: 'Subida suave', value: 'rise' }
 ];
 
 const themeOptions = <string[]>[];
@@ -135,6 +135,7 @@ const openMediaFolder = async () => {
 
 // Função utilitária para formatar bytes em MB/GB
 const formatBytes = (bytes: number) => {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—';
   if (bytes === 0) return '0 B';
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB'];
@@ -521,7 +522,7 @@ const engineOptions = [
 </script>
 
 <template>
-  <v-dialog v-model="isDialogOpen" max-width="850" transition="dialog-bottom-transition">
+  <v-dialog v-model="isDialogOpen" max-width="960" transition="dialog-bottom-transition">
     <v-card class="rounded-lg bg-surface d-flex flex-column" style="max-height: 90vh;">
 
       <v-toolbar color="surface" density="compact" class="border-b flex-shrink-0" elevation="0">
@@ -554,91 +555,94 @@ const engineOptions = [
       <v-card-text class="pa-0 overflow-y-auto flex-grow-1">
         <v-window v-model="activeTab">
 
-          <v-window-item value="midia" class="pa-6">
-            <p class="text-body-2 text-medium-emphasis mb-6">Configure os monitores de saída e o comportamento da tela
-              de projeção.</p>
-
-            <v-card variant="outlined" color="surface-variant" class="pa-4 rounded-lg mb-6">
-              <h3 class="text-subtitle-1 font-weight-bold mb-2 d-flex align-center">
-                <v-icon size="20" class="mr-2 text-primary">mdi-projector</v-icon> Saída de Projeção
-              </h3>
-              <v-row class="mt-1 align-center">
-                <v-col cols="12" sm="8">
-                  <v-select v-model="localSettings.selectedMonitor" :items="availableMonitors"
-                    :loading="isLoadingMonitors" label="Selecione o Projetor/Tela" variant="outlined"
-                    density="comfortable" prepend-inner-icon="mdi-monitor" hide-details></v-select>
-                </v-col>
-                <v-col cols="12" sm="4">
-                  <v-btn color="primary" variant="tonal" class="w-100 h-100" style="min-height: 48px;"
-                    @click="autoDetectProjector">Auto Detectar</v-btn>
-                </v-col>
-              </v-row>
-            </v-card>
-
-            <v-row>
-              <v-col cols="12" md="6">
-                <v-select v-model="localSettings.aspectRatio" :items="aspectOptions"
-                  label="Proporção do Telão (Aspect Ratio)" variant="outlined" density="comfortable"
-                  prepend-inner-icon="mdi-aspect-ratio" hide-details class="mb-4"></v-select>
-              </v-col>
-              <v-col cols="12" md="6">
-                <v-select v-model="localSettings.transitionType" :items="transitionOptions"
-                  label="Transição entre Slides" variant="outlined" density="comfortable"
-                  prepend-inner-icon="mdi-transition" hide-details class="mb-4"></v-select>
-              </v-col>
-            </v-row>
+          <v-window-item value="midia" class="pa-4">
+            <div class="set-section">Saída de projeção</div>
+            <div class="set-grid mb-1">
+              <div class="d-flex ga-2 align-center">
+                <v-select v-model="localSettings.selectedMonitor" :items="availableMonitors"
+                  :loading="isLoadingMonitors" label="Projetor / tela de saída" variant="outlined"
+                  density="compact" prepend-inner-icon="mdi-monitor" hide-details></v-select>
+                <v-tooltip text="Detectar o projetor automaticamente" location="bottom">
+                  <template #activator="{ props }">
+                    <v-btn v-bind="props" color="primary" variant="tonal" height="40" class="text-none px-3"
+                      prepend-icon="mdi-crosshairs-gps" @click="autoDetectProjector">Detectar</v-btn>
+                  </template>
+                </v-tooltip>
+              </div>
+              <v-select v-model="localSettings.aspectRatio" :items="aspectOptions" label="Proporção do telão"
+                variant="outlined" density="compact" prepend-inner-icon="mdi-aspect-ratio" hide-details></v-select>
+              <v-select v-model="localSettings.transitionType" :items="transitionOptions"
+                label="Transição entre slides" variant="outlined" density="compact"
+                prepend-inner-icon="mdi-transition" hide-details></v-select>
+            </div>
 
             <v-expand-transition>
-              <div v-if="localSettings.aspectRatio === 'custom'" class="mb-4">
-                <v-card variant="tonal" color="primary" class="pa-3 rounded-lg border">
-                  <p class="text-caption font-weight-bold mb-2 ml-1">Definir Proporção Manual</p>
-                  <div class="d-flex align-center">
-                    <v-text-field v-model.number="localSettings.customAspectW" type="number" label="Largura"
-                      variant="solo-filled" density="compact" hide-details class="flex-grow-1"></v-text-field>
-
-                    <v-icon class="mx-3" color="primary">mdi-close</v-icon>
-
-                    <v-text-field v-model.number="localSettings.customAspectH" type="number" label="Altura"
-                      variant="solo-filled" density="compact" hide-details class="flex-grow-1"></v-text-field>
-                  </div>
-                  <p class="text-caption mt-2 mb-0 ml-1 opacity-70">
-                    * Sugerimos não distorcer muito a relação para que os textos não fiquem achatados.
-                  </p>
-                </v-card>
+              <div v-if="localSettings.aspectRatio === 'custom'" class="d-flex align-center flex-wrap ga-2 mt-3">
+                <span class="text-caption font-weight-bold mr-1">Proporção manual:</span>
+                <v-text-field v-model.number="localSettings.customAspectW" type="number" label="Largura"
+                  variant="outlined" density="compact" hide-details style="max-width: 120px;"></v-text-field>
+                <v-icon size="18" color="medium-emphasis">mdi-close</v-icon>
+                <v-text-field v-model.number="localSettings.customAspectH" type="number" label="Altura"
+                  variant="outlined" density="compact" hide-details style="max-width: 120px;"></v-text-field>
+                <span class="text-caption text-medium-emphasis">Evite distorcer muito para o texto não achatar.</span>
               </div>
             </v-expand-transition>
 
-            <v-card variant="outlined" class="pa-4 rounded-lg mt-2 mb-4">
-              <div class="d-flex align-center flex-wrap ga-3">
-                <v-icon color="primary">mdi-view-dashboard-variant-outline</v-icon>
-                <div style="flex: 1 1 240px; min-width: 0;">
-                  <p class="text-subtitle-2 font-weight-bold mb-0">Fatias da projeção</p>
-                  <p class="text-caption text-medium-emphasis mb-0">
-                    Divida a tela em regiões com conteúdos diferentes ao mesmo tempo — ideal para painéis de LED.
-                    · {{ slicesSummary() }}
-                  </p>
+            <div class="set-section mt-5">Recursos do telão</div>
+            <v-card variant="outlined" class="rounded-lg set-list">
+              <div class="set-row">
+                <v-icon class="set-icon">mdi-brightness-6</v-icon>
+                <div class="set-text">
+                  <div class="set-title">Escurecer fundo</div>
+                  <div class="set-desc">Escurece imagens e vídeos de fundo para destacar o texto.</div>
                 </div>
+                <div class="d-flex align-center" style="width: 240px;">
+                  <v-slider v-model="localSettings.bgOpacity" min="0" max="100" step="5" color="primary" hide-details
+                    density="compact" thumb-label></v-slider>
+                  <span class="text-caption font-weight-bold text-right text-no-wrap ml-2" style="width: 42px;">{{
+                    localSettings.bgOpacity }}%</span>
+                </div>
+              </div>
+
+              <div class="set-row">
+                <v-icon class="set-icon">mdi-view-dashboard-variant-outline</v-icon>
+                <div class="set-text">
+                  <div class="set-title">Fatias da projeção</div>
+                  <div class="set-desc">Regiões com conteúdos diferentes ao mesmo tempo, para painéis de LED ·
+                    {{ slicesSummary() }}</div>
+                </div>
+                <v-btn color="primary" variant="tonal" size="small" class="text-none" prepend-icon="mdi-pencil-ruler"
+                  @click="showSlicesEditor = true">Editar</v-btn>
                 <v-switch :model-value="!!localSettings.slices?.enabled" color="primary" hide-details inset
-                  density="compact" class="flex-grow-0" @update:model-value="toggleSlices" />
-                <v-btn color="primary" variant="tonal" prepend-icon="mdi-pencil-ruler" @click="showSlicesEditor = true">
-                  Editar fatias
-                </v-btn>
+                  density="compact" class="set-switch" @update:model-value="toggleSlices" />
+              </div>
+
+              <div class="set-row">
+                <v-icon class="set-icon">mdi-monitor-arrow-down-variant</v-icon>
+                <div class="set-text">
+                  <div class="set-title">Mostrar quando outro programa estiver no telão</div>
+                  <div class="set-desc">Outros programas (PowerPoint, vídeo em tela cheia…) assumem o telão sozinhos;
+                    o topo do Sigelo mostra qual é, com o botão "Trazer projeção".</div>
+                </div>
+                <v-switch v-model="localSettings.projectionGuard" color="primary" hide-details inset density="compact"
+                  class="set-switch" />
+              </div>
+
+              <div class="set-row">
+                <v-icon class="set-icon">mdi-pin-outline</v-icon>
+                <div class="set-text">
+                  <div class="set-title">Manter a projeção sempre na frente</div>
+                  <div class="set-desc">Bloqueia outros programas no telão (comportamento antigo). Não vale com a
+                    projeção no mesmo monitor do Sigelo.</div>
+                </div>
+                <v-switch v-model="localSettings.projectionKeepOnTop" color="primary" hide-details inset
+                  density="compact" class="set-switch" />
               </div>
             </v-card>
 
             <SlicesEditor v-model="showSlicesEditor" :slices="localSettings.slices || { enabled: false, items: [] }"
               :ratio="configStore.screenRatio" :output-width="localSettings.width" :output-height="localSettings.height"
               @apply="applySlices" />
-
-            <v-card variant="tonal" class="pa-4 rounded-lg mt-2">
-              <p class="text-subtitle-2 font-weight-bold mb-2">Filtro Escurecedor de Fundo</p>
-              <p class="text-caption mb-2">Ajuda a destacar o texto escurecendo imagens/vídeos de fundo.</p>
-              <v-slider v-model="localSettings.bgOpacity" min="0" max="100" step="5" thumb-label color="primary"
-                prepend-icon="mdi-brightness-6" hide-details>
-                <template v-slot:append><span class="text-caption font-weight-bold" style="width: 40px">{{
-                  settings.bgOpacity }}%</span></template>
-              </v-slider>
-            </v-card>
           </v-window-item>
 
           <v-window-item value="transmissao" class="pa-4">
@@ -953,116 +957,87 @@ const engineOptions = [
               label="Exibir números dos versículos no texto projetado" density="compact" hide-details></v-switch>
           </v-window-item>
 
-          <v-window-item value="avancado" class="pa-6">
-            <h3 class="text-h6 font-weight-bold mb-2 text-primary"><v-icon start>mdi-border-inside</v-icon> Margens de
-              Segurança
-              (Safe Area)</h3>
-            <p class="text-body-2 text-medium-emphasis mb-4">Evite projetar em bordas cortadas de painéis de LED
-              limitando a área
-              de texto.</p>
+          <v-window-item value="avancado" class="pa-4">
+            <div class="set-section">Margens de segurança (safe area)</div>
+            <div class="d-flex align-center flex-wrap ga-3 mb-5">
+              <p class="text-caption text-medium-emphasis mb-0" style="flex: 1 1 220px;">
+                Afasta o texto das bordas que ficam cortadas em painéis de LED e projetores.
+              </p>
+              <div class="margins-grid">
+                <v-text-field v-model="localSettings.marginTop" type="number" label="Topo" variant="outlined"
+                  density="compact" suffix="%" hide-details></v-text-field>
+                <v-text-field v-model="localSettings.marginBottom" type="number" label="Rodapé" variant="outlined"
+                  density="compact" suffix="%" hide-details></v-text-field>
+                <v-text-field v-model="localSettings.marginLeft" type="number" label="Esquerda" variant="outlined"
+                  density="compact" suffix="%" hide-details></v-text-field>
+                <v-text-field v-model="localSettings.marginRight" type="number" label="Direita" variant="outlined"
+                  density="compact" suffix="%" hide-details></v-text-field>
+              </div>
+            </div>
 
-            <v-card variant="outlined" class="pa-4 mb-8 bg-surface">
-              <v-row density="comfortable">
-                <v-col cols="6" md="3"><v-text-field v-model="localSettings.marginTop" type="number" label="Topo (%)"
-                    variant="outlined" density="compact" suffix="%" hide-details></v-text-field></v-col>
-                <v-col cols="6" md="3"><v-text-field v-model="localSettings.marginBottom" type="number"
-                    label="Rodapé (%)" variant="outlined" density="compact" suffix="%"
-                    hide-details></v-text-field></v-col>
-                <v-col cols="6" md="3"><v-text-field v-model="localSettings.marginLeft" type="number"
-                    label="Esquerda (%)" variant="outlined" density="compact" suffix="%"
-                    hide-details></v-text-field></v-col>
-                <v-col cols="6" md="3"><v-text-field v-model="localSettings.marginRight" type="number"
-                    label="Direita (%)" variant="outlined" density="compact" suffix="%"
-                    hide-details></v-text-field></v-col>
-              </v-row>
-            </v-card>
-
-            <h3 class="text-h6 font-weight-bold mb-2 text-primary"><v-icon start>mdi-keyboard</v-icon> Atalhos de
-              Teclado
-              (Hotkeys)</h3>
-            <ShortcutEditor />
+            <div class="set-section">Atalhos de teclado</div>
+            <div class="shortcuts-box">
+              <ShortcutEditor />
+            </div>
           </v-window-item>
 
-          <v-window-item value="armazenamento" class="pa-6">
-            <h3 class="text-h6 font-weight-bold mb-2 text-primary">
-              <v-icon start>mdi-folder-information</v-icon> Gerenciamento de Arquivos
-            </h3>
-            <p class="text-body-2 text-medium-emphasis mb-6">
-              Acompanhe o espaço utilizado no seu disco e acesse as pastas raiz do sistema.
+          <v-window-item value="armazenamento" class="pa-4">
+            <div class="set-section">Espaço em disco</div>
+            <p class="text-caption text-medium-emphasis mb-3">
+              Quanto o Sigelo ocupa no seu computador. Os arquivos ficam na pasta padrão do sistema operacional.
             </p>
 
-            <v-row>
-              <v-col cols="12" md="6">
-                <v-card variant="tonal" class="pa-5 rounded-lg h-100 d-flex flex-column">
-                  <div class="d-flex align-center mb-1">
-                    <v-icon color="primary" class="mr-2">mdi-folder-multiple-image</v-icon>
-                    <span class="text-subtitle-1 font-weight-bold">Mídia Local</span>
-                  </div>
-                  <p class="text-caption text-medium-emphasis mb-4">
-                    Fundos, vídeos e imagens importadas para reprodução.
-                  </p>
+            <div class="storage-grid">
+              <v-card variant="tonal" class="pa-4 rounded-lg d-flex flex-column">
+                <div class="d-flex align-center">
+                  <v-icon color="primary" class="mr-2">mdi-folder-multiple-image</v-icon>
+                  <span class="text-subtitle-2 font-weight-bold">Mídia local</span>
+                  <v-spacer />
+                  <span class="text-h5 font-weight-black text-primary">{{ storageStats.mediaSize }}</span>
+                </div>
+                <p class="text-caption text-medium-emphasis mt-1 mb-3">
+                  Fundos, vídeos e imagens importados para reprodução.
+                </p>
+                <v-spacer />
+                <v-btn variant="tonal" color="primary" prepend-icon="mdi-folder-open" class="w-100 text-none"
+                  @click="openMediaFolder">
+                  Abrir pasta no sistema
+                </v-btn>
+              </v-card>
 
-                  <h2 class="text-h3 font-weight-black text-primary mb-6">
-                    {{ storageStats.mediaSize }}
-                  </h2>
-
-                  <v-spacer></v-spacer>
-                  <v-btn variant="tonal" color="primary" prepend-icon="mdi-folder-open" class="w-100"
-                    @click="openMediaFolder">
-                    Abrir Pasta no Sistema
-                  </v-btn>
-                </v-card>
-              </v-col>
-
-              <v-col cols="12" md="6">
-                <v-card variant="tonal" class="pa-5 rounded-lg h-100 d-flex flex-column">
-                  <div class="d-flex align-center mb-1">
-                    <v-icon color="secondary" class="mr-2">mdi-cloud-download</v-icon>
-                    <span class="text-subtitle-1 font-weight-bold">Dados da Internet</span>
-                  </div>
-                  <p class="text-caption text-medium-emphasis mb-4">
-                    Vídeos do YouTube, letras offline, áudios extraídos, fontes e componentes baixados.
-                  </p>
-
-                  <h2 class="text-h3 font-weight-black text-secondary mb-6">
-                    {{ storageStats.cacheSize }}
-                  </h2>
-
-                  <v-spacer></v-spacer>
-                  <v-btn variant="outlined" color="error" prepend-icon="mdi-delete-sweep" class="w-100"
-                    @click="clearCache">
-                    Escolher o que limpar
-                  </v-btn>
-                </v-card>
-              </v-col>
-            </v-row>
+              <v-card variant="tonal" class="pa-4 rounded-lg d-flex flex-column">
+                <div class="d-flex align-center">
+                  <v-icon color="secondary" class="mr-2">mdi-cloud-download</v-icon>
+                  <span class="text-subtitle-2 font-weight-bold">Dados da internet</span>
+                  <v-spacer />
+                  <span class="text-h5 font-weight-black text-secondary">{{ storageStats.cacheSize }}</span>
+                </div>
+                <p class="text-caption text-medium-emphasis mt-1 mb-3">
+                  Vídeos do YouTube, letras offline, áudios extraídos, fontes e componentes baixados.
+                </p>
+                <v-spacer />
+                <v-btn variant="outlined" color="error" prepend-icon="mdi-delete-sweep" class="w-100 text-none"
+                  @click="clearCache">
+                  Escolher o que limpar
+                </v-btn>
+              </v-card>
+            </div>
 
             <CacheCleanerDialog v-model="isCacheCleanerOpen" @cleared="loadStats" />
-
-            <v-card variant="tonal" color="info" class="pa-4 mt-6 rounded-lg d-flex align-center">
-              <v-icon start>mdi-information-outline</v-icon>
-              <div class="ml-2">
-                <p class="text-caption font-weight-bold mb-0">Local de Instalação</p>
-                <p class="text-caption mb-0" style="opacity: 0.8;">Os arquivos nativos estão seguros no diretório padrão
-                  do seu
-                  sistema operacional.</p>
-              </div>
-            </v-card>
           </v-window-item>
 
-          <v-window-item value="produtividade" class="pa-6">
-            <p class="text-body-2 text-medium-emphasis mb-6">Ferramentas para ganhar tempo durante a operação ao vivo.
-            </p>
+          <v-window-item value="produtividade" class="pa-4">
+            <div class="set-section">Operação ao vivo</div>
 
-            <v-row class="mb-4">
+            <v-row class="mb-1" dense>
               <v-col cols="12" md="8">
                 <v-select :disabled="true" v-model="localSettings.activeTheme" :items="themeOptions"
-                  label="Tema de Projeção Ativo" variant="outlined" density="comfortable"
+                  label="Tema de Projeção Ativo" variant="outlined" density="compact"
                   prepend-inner-icon="mdi-palette-swatch" hide-details></v-select>
               </v-col>
               <v-col cols="12" md="4" class="d-flex align-center">
                 <v-btn :disabled="true" prepend-icon="mdi-content-save" color="primary" variant="flat"
-                  class="w-100 h-100" style="min-height: 48px;">Salvar Tema</v-btn>
+                  class="w-100 text-none" height="40">Salvar Tema</v-btn>
               </v-col>
             </v-row>
             <v-row>
@@ -1079,8 +1054,8 @@ const engineOptions = [
               <!-- MOTOR DE VÍDEO                                        -->
               <!-- ══════════════════════════════════════════════════════ -->
               <v-row>
-                <v-card variant="outlined" class="rounded-lg mb-6 w-100">
-                  <div class="px-4 pt-4 pb-2 d-flex align-center">
+                <v-card variant="outlined" class="rounded-lg mb-3 w-100">
+                  <div class="px-4 py-2 d-flex align-center">
                     <div class="d-flex align-center">
                       <v-icon color="primary" class="mr-2" size="20">mdi-engine</v-icon>
                       <span class="text-subtitle-1 font-weight-bold">Motor de Reprodução</span>
@@ -1117,7 +1092,7 @@ const engineOptions = [
 
                   <v-divider></v-divider>
 
-                  <div class="pa-4">
+                  <div class="pa-3">
                     <v-row density="comfortable">
 
                       <v-col v-for="engine in engineOptions" :key="engine.value" cols="12" :sm="isSimplified ? 3 : 6">
@@ -1180,28 +1155,25 @@ const engineOptions = [
                 </v-card>
               </v-row>
             </v-row>
-            <v-row>
-              <v-col cols="12" md="6">
-                <v-card variant="outlined"
-                  class="pa-4 rounded-lg h-100 d-flex flex-column justify-center align-center text-center">
-                  <v-icon size="32" color="medium-emphasis" class="mb-2">mdi-undo-variant</v-icon>
-                  <p class="text-subtitle-2 font-weight-bold">Histórico de Ações</p>
-                  <p class="text-caption text-medium-emphasis">Use <strong>Ctrl+Z</strong> para desfazer e
-                    <strong>Ctrl+Y</strong>
-                    para refazer movimentos acidentais na tela de projeção.
-                  </p>
-                </v-card>
-              </v-col>
-              <v-col cols="12" md="6">
-                <v-card variant="outlined"
-                  class="pa-4 rounded-lg border-error h-100 d-flex flex-column justify-center align-center bg-error-lighten-5">
-                  <v-icon size="32" color="error" class="mb-2">mdi-alert-circle-outline</v-icon>
-                  <p class="text-subtitle-2 font-weight-bold text-error mb-2">Deu algo errado?</p>
-                  <v-btn color="error" variant="tonal" size="small" @click="resetToDefaults">Restaurar Padrões
-                    Originais</v-btn>
-                </v-card>
-              </v-col>
-            </v-row>
+            <v-card variant="outlined" class="rounded-lg set-list">
+              <div class="set-row">
+                <v-icon class="set-icon">mdi-undo-variant</v-icon>
+                <div class="set-text">
+                  <div class="set-title">Histórico de ações</div>
+                  <div class="set-desc">Desfaça e refaça movimentos acidentais na tela de projeção.</div>
+                </div>
+                <span class="text-caption text-no-wrap"><kbd>Ctrl+Z</kbd> desfazer · <kbd>Ctrl+Y</kbd> refazer</span>
+              </div>
+              <div class="set-row">
+                <v-icon class="set-icon" color="error">mdi-alert-circle-outline</v-icon>
+                <div class="set-text">
+                  <div class="set-title">Deu algo errado?</div>
+                  <div class="set-desc">Volta todas as configurações para os valores originais.</div>
+                </div>
+                <v-btn color="error" variant="tonal" size="small" class="text-none" @click="resetToDefaults">
+                  Restaurar padrões originais</v-btn>
+              </div>
+            </v-card>
           </v-window-item>
 
         </v-window>
@@ -1218,6 +1190,96 @@ const engineOptions = [
   </v-dialog>
 </template>
 <style scoped>
+/* ── Layout compacto das abas (lista de configurações, sem rolagem) ── */
+.set-section {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(var(--v-theme-primary));
+  margin-bottom: 12px;
+}
+
+.set-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.set-list {
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-border-color), 0.22) !important;
+}
+
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  min-height: 60px;
+}
+
+.set-row + .set-row {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.set-icon {
+  color: rgb(var(--v-theme-primary));
+  flex-shrink: 0;
+}
+
+.set-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.set-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.set-desc {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.set-switch {
+  flex: 0 0 auto;
+}
+
+.margins-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 110px);
+  gap: 8px;
+}
+
+.storage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Lista de atalhos rola por dentro; a aba não rola */
+.shortcuts-box :deep(.v-table__wrapper) {
+  max-height: max(170px, calc(90vh - 400px));
+  overflow-y: auto;
+}
+
+.shortcuts-box :deep(thead th) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: rgb(var(--v-theme-surface));
+}
+
+@media (max-width: 860px) {
+  .set-grid { grid-template-columns: 1fr; }
+  .storage-grid { grid-template-columns: 1fr; }
+  .margins-grid { grid-template-columns: repeat(2, 110px); }
+}
+
 .transition-swing {
   transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
