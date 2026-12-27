@@ -1,0 +1,51 @@
+{
+  "version": "0.9.38",
+  "notes": "- O Sigelo agora é **Sigelo Presenter**: ao abrir, um aviso mostra o que muda e troca de programa com um clique.\n- Músicas, temas, programações, imagens, vídeos e atalhos vão junto. Este programa só é removido depois que você confirma no novo.\n- Este programa foi descontinuado e não recebe mais novidades.\n",
+  "pub_date": "2026-12-27T22:14:12.314Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbi9pWGVacFFYbmwrWlJnZW1abjFya0FpQVMzMzNySkFsU2JmcHNTVk91MDhneThzcXBkOWc3bElrTXFtTWZtY1Y2K1ZIRm9zdFVLRGNsWUpsc29Kd3dRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5MDM4CWZpbGU6U2lnZWxvIC0gUHJvamXDp8Ojb18wLjkuMzhfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjAuOS4zOApmVWtJWHdpZXVkNWNqRnBObjJKNndVOEMwSmdVaDdQRFg5MHNRZ2cyR05uZC9KcWxNdWpLK3J3Wlhwb1JxYW9idnRUUlN4SCtoYUtkQTFGaGhzMWtDdz09Cg==",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao_0.9.38_x64_en-US.msi"
+    },
+    "windows-x86_64-msi": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbi9pWGVacFFYbmwrWlJnZW1abjFya0FpQVMzMzNySkFsU2JmcHNTVk91MDhneThzcXBkOWc3bElrTXFtTWZtY1Y2K1ZIRm9zdFVLRGNsWUpsc29Kd3dRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5MDM4CWZpbGU6U2lnZWxvIC0gUHJvamXDp8Ojb18wLjkuMzhfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjAuOS4zOApmVWtJWHdpZXVkNWNqRnBObjJKNndVOEMwSmdVaDdQRFg5MHNRZ2cyR05uZC9KcWxNdWpLK3J3Wlhwb1JxYW9idnRUUlN4SCtoYUtkQTFGaGhzMWtDdz09Cg==",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao_0.9.38_x64_en-US.msi"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbnkrKzVjT2RNRk1QNmgvMkZTYmk3SWhtTUd5ZkU1VXVqM0dKbXhQOUJVclhhYWpFOEpGOEtYYVFFOXVPenBWbzIwOFkwV0paUjZTNkpwQjRPb05IemdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5MDM4CWZpbGU6U2lnZWxvIC0gUHJvamXDp8Ojb18wLjkuMzhfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuOS4zOApXZ2FCZHlKZkxWMi9ialN0eU9xK3VKNzJiQzZ6VXJaNWVsWHR1cm0vRysweTgzaktVc2N6cWMyTjE4OWZXK1pUOVR1dFdWZ08zMTRybzU2MUFhbFZCUT09Cg==",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao_0.9.38_x64-setup.exe"
+    },
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbncxd1NKVUc5MVQwTlRVY3luREU4U2RiamVvSzVOaGtqODgxQ0Jrem1mRG9Vb25GM2R6ZFgvYithUzloL0tzMWpFNEdYKzlzVVVFcDFQaGpTeWo5c2dVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5NjI2CWZpbGU6U2lnZWxvIC0gUHJvamXDp8Ojby5hcHAudGFyLmd6CXZlcnNpb246MC45LjM4CllKZjEwNU5Jc1JiWi8yeXpVVzRCRjlFTUh2dy9oTXVkY1M0MjZqN1krL0RkY0owMEFyMGJPMWR0cWxwQ0ZpM1RUR2ZKcTJIcE00Q3hPUVZXKzdJWUNRPT0K",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao_universal.app.tar.gz"
+    },
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbncxd1NKVUc5MVQwTlRVY3luREU4U2RiamVvSzVOaGtqODgxQ0Jrem1mRG9Vb25GM2R6ZFgvYithUzloL0tzMWpFNEdYKzlzVVVFcDFQaGpTeWo5c2dVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5NjI2CWZpbGU6U2lnZWxvIC0gUHJvamXDp8Ojby5hcHAudGFyLmd6CXZlcnNpb246MC45LjM4CllKZjEwNU5Jc1JiWi8yeXpVVzRCRjlFTUh2dy9oTXVkY1M0MjZqN1krL0RkY0owMEFyMGJPMWR0cWxwQ0ZpM1RUR2ZKcTJIcE00Q3hPUVZXKzdJWUNRPT0K",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao_universal.app.tar.gz"
+    },
+    "darwin-aarch64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbncxd1NKVUc5MVQwTlRVY3luREU4U2RiamVvSzVOaGtqODgxQ0Jrem1mRG9Vb25GM2R6ZFgvYithUzloL0tzMWpFNEdYKzlzVVVFcDFQaGpTeWo5c2dVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5NjI2CWZpbGU6U2lnZWxvIC0gUHJvamXDp8Ojby5hcHAudGFyLmd6CXZlcnNpb246MC45LjM4CllKZjEwNU5Jc1JiWi8yeXpVVzRCRjlFTUh2dy9oTXVkY1M0MjZqN1krL0RkY0owMEFyMGJPMWR0cWxwQ0ZpM1RUR2ZKcTJIcE00Q3hPUVZXKzdJWUNRPT0K",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao_universal.app.tar.gz"
+    },
+    "darwin-x86_64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbncxd1NKVUc5MVQwTlRVY3luREU4U2RiamVvSzVOaGtqODgxQ0Jrem1mRG9Vb25GM2R6ZFgvYithUzloL0tzMWpFNEdYKzlzVVVFcDFQaGpTeWo5c2dVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5NjI2CWZpbGU6U2lnZWxvIC0gUHJvamXDp8Ojby5hcHAudGFyLmd6CXZlcnNpb246MC45LjM4CllKZjEwNU5Jc1JiWi8yeXpVVzRCRjlFTUh2dy9oTXVkY1M0MjZqN1krL0RkY0owMEFyMGJPMWR0cWxwQ0ZpM1RUR2ZKcTJIcE00Q3hPUVZXKzdJWUNRPT0K",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao_universal.app.tar.gz"
+    },
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbnozL2JUMlFQVDFIa0V0SkFxdkFDeFp2UFNxR1hUUUVTK2UvNkM0Y21JTlk4akxNbWF0L1NDMnJyTzgyRTRmZGw4dGpoeWJ0STVNQU9BcWdMeURrUUFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5NjA4CWZpbGU6U2lnZWxvIC0gUHJvamVjYW9fMC45LjM4X2FtZDY0LkFwcEltYWdlCXZlcnNpb246MC45LjM4CmFuSHMvMHNLQkVTV3N2MjhONW9DWFRCbDJ2cUk4M3YwRmNZWjZGNEkwVE05L3YvdC9pQTY2Zkh1QWlGNGMrUFFSelpzNHBpU0lRVzA0WlIwTVBCZERnPT0K",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao_0.9.38_amd64.AppImage"
+    },
+    "linux-x86_64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbnozL2JUMlFQVDFIa0V0SkFxdkFDeFp2UFNxR1hUUUVTK2UvNkM0Y21JTlk4akxNbWF0L1NDMnJyTzgyRTRmZGw4dGpoeWJ0STVNQU9BcWdMeURrUUFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5NjA4CWZpbGU6U2lnZWxvIC0gUHJvamVjYW9fMC45LjM4X2FtZDY0LkFwcEltYWdlCXZlcnNpb246MC45LjM4CmFuSHMvMHNLQkVTV3N2MjhONW9DWFRCbDJ2cUk4M3YwRmNZWjZGNEkwVE05L3YvdC9pQTY2Zkh1QWlGNGMrUFFSelpzNHBpU0lRVzA0WlIwTVBCZERnPT0K",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao_0.9.38_amd64.AppImage"
+    },
+    "linux-x86_64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbjBpbWV4VGcwR04vMGlWS2R5ZCtRN2VEVVAzZW1YWjRmUVRtQ1J5OHVmUEdPVGJYSlhPdVJEbDlhTnRnRTNZT2dSbkt6ckM0N0JiaU1uL2JZWVR6clEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5NjA4CWZpbGU6U2lnZWxvIC0gUHJvamVjYW9fMC45LjM4X2FtZDY0LmRlYgl2ZXJzaW9uOjAuOS4zOApIRU9LcE1ZS0U0czhjRlNqM25jR0FoOHloQlh3V0dGcVBqcVJTeTBhamh2bGVrNTVCbDRJYlpOY3hvYjJmOVZCeUJab0NZdGdSelNSeURxWXJQVXRBUT09Cg==",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao_0.9.38_amd64.deb"
+    },
+    "linux-x86_64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURnhKT2RLVWtKbjAyb0E4M0lCaUlZUzVQRFkvak54MWJ6T0NtTjVsM2RoR0txSU8yd2VJRE93bGFYdzdVMHNmZmVJaEpicWRwbjZNOUtaOStGSUhZbDNObHNjQmVNMFFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDA5NjA4CWZpbGU6U2lnZWxvIC0gUHJvamVjYW8tMC45LjM4LTEueDg2XzY0LnJwbQl2ZXJzaW9uOjAuOS4zOAphMk9PYlVKODBLZTVnNmhidkp1anpzbTZZTGJkUHpUdzhpWkJvQUo0RHBEck95WG05T2Z1ZGkzY2hscU9kWGNyUFFodHcxcVNhZHpTT0pzTElVNHRDZz09Cg==",
+      "url": "https://github.com/JulielJordao/sigelo-desktop/releases/download/v0.9.38/Sigelo.-.Projecao-0.9.38-1.x86_64.rpm"
+    }
+  }
+}
