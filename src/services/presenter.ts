@@ -20,7 +20,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** `null` = ainda não há versão do Presenter pronta para a troca. */
 export async function findPresenter(): Promise<PresenterOffer | null> {
-  if (SIMULATE) return { version: '0.10.0', size: 48 * 1024 * 1024, installed: false };
+  if (SIMULATE) return { version: '0.10.1', size: 48 * 1024 * 1024, installed: false };
   return invoke<PresenterOffer | null>('presenter_offer');
 }
 

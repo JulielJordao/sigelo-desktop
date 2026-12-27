@@ -19,7 +19,7 @@ const UPDATER: &str = "https://github.com/JulielJordao/sigelo-gpui-releases/rele
 /// A mesma chave do `release/update-key.pub` do Presenter.
 const PUBLIC_KEY: &str = include_str!("update-key.pub");
 /// A primeira versão que sabe receber quem vem daqui.
-const FIRST: [u32; 3] = [0, 10, 0];
+const FIRST: [u32; 3] = [0, 10, 1];
 /// O recado para o Presenter, na pasta de dados deste app.
 const NOTE: &str = "troca.json";
 const NAME: &str = "Sigelo Presenter";
@@ -377,8 +377,8 @@ mod tests {
 
     #[test]
     fn so_oferece_quem_sabe_receber() {
-        assert!(is_ready("0.10.0") && is_ready("0.10.1\n") && is_ready("1.0.0"));
-        assert!(!is_ready("0.2.0") && !is_ready("0.9.37") && !is_ready("") && !is_ready("abc"));
+        assert!(is_ready("0.10.1\n") && is_ready("0.11.0") && is_ready("1.0.0"));
+        assert!(!is_ready("0.10.0") && !is_ready("0.9.37") && !is_ready("") && !is_ready("abc"));
     }
 
     #[test]
