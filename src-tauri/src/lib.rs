@@ -6,6 +6,7 @@ mod monitors;
 mod notice;
 mod offline;
 mod pdf;
+mod presenter;
 mod projection;
 mod state;
 mod stream;
@@ -166,6 +167,8 @@ pub fn run() {
             crate::bible::bible::scrape_bible_passage,
             crate::google_auth::google_auth::google_login,
             crate::stock::stock::download_stock_background,
+            crate::presenter::switch::presenter_offer,
+            crate::presenter::switch::presenter_switch,
             is_online,
         ])
         .on_window_event(|window, event| {

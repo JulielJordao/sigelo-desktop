@@ -22,6 +22,7 @@ import TimerManager from './timer/TimerManager.vue';
 import LiveMediaController from './media/LiveMediaController.vue';
 import TransmissionMenu from '../premium-modules/transmission/TransmissionMenu.vue';
 
+import SwitchToPresenter from './SwitchToPresenter.vue';
 import UpdateButton from './UpdateButton.vue';
 
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
@@ -250,6 +251,7 @@ onUnmounted(() => {
       </v-card>
     </v-dialog>
 
+    <SwitchToPresenter class="z-10" />
     <UpdateButton class="z-10" />
 
     <v-spacer data-tauri-drag-region class="z-10"></v-spacer>

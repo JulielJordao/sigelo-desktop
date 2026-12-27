@@ -12,7 +12,7 @@ use axum::{
     body::Body,
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        Query, State,
+        State,
     },
     http::{header, StatusCode},
     response::{Html, IntoResponse, Response},
@@ -22,7 +22,7 @@ use axum::{
 use futures_util::{sink::SinkExt, stream::StreamExt};
 use local_ip_address::local_ip;
 use serde_json::Value;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::{
     net::{IpAddr, SocketAddr},
     sync::Arc,
@@ -32,9 +32,69 @@ use tokio::fs;
 use tokio::sync::{broadcast, Mutex};
 use tower_http::cors::CorsLayer;
 
-#[derive(serde::Deserialize)]
-pub struct LocalFileQuery {
-    path: String,
+// ─── Quais arquivos a transmissão pode entregar ───────────────────────────
+//
+// O servidor fica aberto para a rede local, sem senha. Por isso o caminho do
+// arquivo NUNCA vem da requisição: só saem daqui a logo e a fonte que estão no
+// config atual, definido pelo próprio app. O `?path=` que o HTML manda serve
+// apenas para o navegador não reaproveitar a imagem anterior do cache.
+
+/// Decodifica `%2F` e afins. Sequências inválidas ficam como estão.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |b: Option<&u8>| b.and_then(|b| (*b as char).to_digit(16));
+        match (bytes[i], hex(bytes.get(i + 1)), hex(bytes.get(i + 2))) {
+            (b'%', Some(high), Some(low)) => {
+                out.push((high * 16 + low) as u8);
+                i += 3;
+            }
+            (byte, _, _) => {
+                out.push(byte);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Caminho em disco da logo configurada (`churchInfo.logoUrl`).
+fn configured_logo(config: &Value) -> Option<PathBuf> {
+    let url = config["churchInfo"]["logoUrl"].as_str()?;
+    let clean = [
+        "asset://localhost/",
+        "http://asset.localhost/",
+        "https://asset.localhost/",
+        "file://",
+    ]
+    .iter()
+    .find_map(|prefix| url.strip_prefix(prefix))
+    .unwrap_or(url);
+    let path = PathBuf::from(percent_decode(clean));
+    if path.as_os_str().is_empty() {
+        return None;
+    }
+    Some(if path.is_absolute() {
+        path
+    } else {
+        Path::new("/").join(path)
+    })
+}
+
+/// Caminho em disco da fonte importada pelo usuário (`theme.fontPath`).
+fn configured_font(config: &Value) -> Option<PathBuf> {
+    let path = PathBuf::from(config["theme"]["fontPath"].as_str()?);
+    path.is_absolute().then_some(path)
+}
+
+/// Extensão em minúsculas, sem o ponto.
+fn extension(path: &Path) -> String {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase()
 }
 
 // ─── Handler de fontes ────────────────────────────────────────────────────
@@ -43,12 +103,7 @@ pub struct LocalFileQuery {
 // instaladas pelo usuário (caminhos absolutos).
 // Rota:
 //   GET /fonts/<nome>            → busca em src-tauri/src/fonts/
-//   GET /fonts?path=<absoluto>   → serve do caminho absoluto (custom)
-
-#[derive(serde::Deserialize)]
-pub struct FontQuery {
-    path: Option<String>,
-}
+//   GET /fonts                   → serve a fonte custom do config atual
 
 /// Resolve MIME type de fonte pela extensão.
 fn font_mime(ext: &str) -> &'static str {
@@ -72,6 +127,11 @@ fn find_font_in_dir(dir: &Path, base_name: &str) -> Option<std::path::PathBuf> {
     None
 }
 
+/// Só um nome de arquivo: sem pastas, sem `..` e sem unidade do Windows.
+fn is_plain_name(name: &str) -> bool {
+    !name.is_empty() && !name.contains(['/', '\\', ':', '\0']) && !name.starts_with('.')
+}
+
 /// Serve uma fonte do bundle por nome de arquivo (sem extensão).
 ///
 /// Usa o AppHandle pra resolver o resource_dir do Tauri, que é o
@@ -84,6 +144,9 @@ async fn serve_bundled_font(
     axum::extract::Path(name): axum::extract::Path<String>,
     State(state): State<BroadcastState>,
 ) -> Response {
+    if !is_plain_name(&name) {
+        return (StatusCode::NOT_FOUND, "Font not found").into_response();
+    }
     let resource_dir = state.resource_dir.lock().await;
 
     // Diretórios candidatos: resource_dir tem prioridade (produção),
@@ -100,8 +163,8 @@ async fn serve_bundled_font(
         // 1) Tentativa exata: nome com extensão embutida
         if let Some(dot) = name.rfind('.') {
             let p = dir.join(&name);
-            if p.exists() && p.is_file() {
-                let ext = name[dot + 1..].to_lowercase();
+            let ext = name[dot + 1..].to_lowercase();
+            if p.is_file() && matches!(ext.as_str(), "ttf" | "otf" | "woff2" | "woff") {
                 return serve_font_bytes(&p, &ext).await;
             }
         }
@@ -169,28 +232,18 @@ async fn serve_font_bytes(path: &std::path::Path, ext: &str) -> Response {
     }
 }
 
-/// Serve uma fonte custom de caminho absoluto (?path=/abs/path/to/font.ttf)
-async fn serve_custom_font(Query(params): Query<FontQuery>) -> Response {
-    let Some(path_str) = params.path else {
-        return (StatusCode::BAD_REQUEST, "missing path").into_response();
-    };
-    let path = Path::new(&path_str);
-
-    if !path.exists() || !path.is_file() {
-        return (StatusCode::NOT_FOUND, "Font not found").into_response();
-    }
-
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("ttf");
-
-    match fs::read(&path).await {
-        Ok(bytes) => Response::builder()
-            .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, font_mime(ext))
-            .header(header::CACHE_CONTROL, "public, max-age=86400")
-            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-            .body(Body::from(bytes))
-            .unwrap_or_else(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Build error").into_response()),
-        Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "Read error").into_response(),
+/// Serve a fonte custom escolhida no app (ver "Quais arquivos a transmissão pode entregar").
+async fn serve_custom_font(State(state): State<BroadcastState>) -> Response {
+    let font = configured_font(&*state.current_config.lock().await);
+    match font {
+        Some(path) => {
+            let ext = extension(&path);
+            if !matches!(ext.as_str(), "ttf" | "otf" | "woff2" | "woff") || !path.is_file() {
+                return (StatusCode::NOT_FOUND, "Font not found").into_response();
+            }
+            serve_font_bytes(&path, &ext).await
+        }
+        None => (StatusCode::NOT_FOUND, "Font not found").into_response(),
     }
 }
 
@@ -222,26 +275,17 @@ impl BroadcastState {
     }
 }
 
-// ─── 3. Adicionar handler de arquivos locais ──────────────────────────────
+// ─── 3. Logo ──────────────────────────────────────────────────────────────
 
-/// Serve um arquivo do sistema de arquivos local (logo, imagens, etc).
-/// Usado pelo OBS pra acessar arquivos que estão em caminhos absolutos.
-async fn serve_local_file(Query(params): Query<LocalFileQuery>) -> Response {
-    let path = Path::new(&params.path);
-
-    // Validação: só serve arquivos que existem
-    if !path.exists() || !path.is_file() {
+/// Serve a logo escolhida no app (ver "Quais arquivos a transmissão pode entregar").
+/// O nome da rota ficou o mesmo por causa do HTML.
+async fn serve_local_file(State(state): State<BroadcastState>) -> Response {
+    let logo = configured_logo(&*state.current_config.lock().await);
+    let Some(path) = logo.filter(|p| p.is_file()) else {
         return (StatusCode::NOT_FOUND, "File not found").into_response();
-    }
+    };
 
-    // Detecta MIME type pela extensão
-    let mime = match path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_lowercase()
-        .as_str()
-    {
+    let mime = match extension(&path).as_str() {
         "jpg" | "jpeg" => "image/jpeg",
         "png" => "image/png",
         "gif" => "image/gif",
@@ -249,7 +293,8 @@ async fn serve_local_file(Query(params): Query<LocalFileQuery>) -> Response {
         "svg" => "image/svg+xml",
         "bmp" => "image/bmp",
         "ico" => "image/x-icon",
-        _ => "application/octet-stream",
+        // Só imagens saem por aqui.
+        _ => return (StatusCode::NOT_FOUND, "File not found").into_response(),
     };
 
     // Lê o arquivo
@@ -293,8 +338,9 @@ pub async fn start_broadcast_server(
 
     // Se já tá rodando, só atualiza o config e retorna info
     if let Some(handle) = state_lock.as_ref() {
-        let _ = handle.state.tx.send(config.to_string());
+        // Primeiro o config: a página pede a logo assim que recebe a mensagem.
         *handle.state.current_config.lock().await = config.clone();
+        let _ = handle.state.tx.send(config.to_string());
 
         return Ok(BroadcastInfo {
             url: handle.url.clone(),
@@ -570,3 +616,43 @@ async fn bind_available_port(start_port: u16) -> Result<(tokio::net::TcpListener
 // ═════════════════════════════════════════════════════════════════════════
 
 const OVERLAY_HTML: &str = include_str!("../resources/broadcast-overlay.html");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn config(logo: &str, font: &str) -> Value {
+        json!({ "churchInfo": { "logoUrl": logo }, "theme": { "fontPath": font } })
+    }
+
+    #[test]
+    fn logo_vem_do_config_em_qualquer_formato() {
+        let expected = Some(PathBuf::from("/Users/eu/Mídia/logo 1.png"));
+        for url in [
+            "asset://localhost/%2FUsers%2Feu%2FM%C3%ADdia%2Flogo%201.png",
+            "asset://localhost/Users/eu/M%C3%ADdia/logo%201.png",
+            "/Users/eu/Mídia/logo 1.png",
+        ] {
+            assert_eq!(configured_logo(&config(url, "")), expected, "{url}");
+        }
+        assert_eq!(configured_logo(&config("", "")), None);
+        assert_eq!(configured_logo(&Value::Null), None);
+    }
+
+    #[test]
+    fn nome_de_fonte_nao_sai_da_pasta() {
+        assert!(is_plain_name("Inter_18pt-Regular"));
+        assert!(is_plain_name("Inter.ttf"));
+        for name in [
+            "../x.json",
+            "..\\x.json",
+            "/etc/hosts.txt",
+            "C:\\x.json",
+            "",
+            ".env",
+        ] {
+            assert!(!is_plain_name(name), "{name}");
+        }
+    }
+}

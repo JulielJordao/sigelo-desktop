@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 -22 164 164">
+  <title>Sigelo Presenter · Tela com play</title>
+  <rect x="-22" y="-22" width="164" height="164" rx="38" fill="#0B3A5B"/>
+  <g transform="translate(0 -3)">
+  <g transform="translate(0 -2)">
+  <g stroke="#FFFFFF" stroke-width="6" stroke-linecap="round">
+  <line x1="60" y1="2" x2="60" y2="24"/>
+  <line x1="51" y1="10" x2="69" y2="10"/></g>
+  <path d="M16 62 L60 28 L104 62" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <path d="M22 74 L22 104 Q22 110 28 110 L92 110 Q98 110 98 104 L98 74" fill="none" stroke="#BCDEF8" stroke-width="6" stroke-linecap="round"/>
+  <line x1="44" y1="123" x2="76" y2="123" stroke="#BCDEF8" stroke-width="6" stroke-linecap="round"/>
+  <path d="M49.3 62.0 L78.5 79 L49.3 96.0 Z" fill="#2BB3A3" stroke="#2BB3A3" stroke-width="7" stroke-linejoin="round"/></g>
+</svg>

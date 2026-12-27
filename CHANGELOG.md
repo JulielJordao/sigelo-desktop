@@ -31,6 +31,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 - Cadastro de músicas locais
 
 ---
+## [0.9.38] - 2026-12-27
+- O Sigelo agora é **Sigelo Presenter**: ao abrir, um aviso mostra o que muda e troca de programa com um clique.
+- Músicas, temas, programações, imagens, vídeos e atalhos vão junto. Este programa só é removido depois que você confirma no novo.
+- Este programa foi descontinuado e não recebe mais novidades.
+
 ## [0.9.37] - 2026-12-23
 - Ajustado tamanho da tela mínimo da janela e tamanho renderizado na abertura do programa
 - Adicionado a opção de dividir a projeção em partes.

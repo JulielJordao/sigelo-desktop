@@ -528,8 +528,8 @@ onMounted(async () => {
                                 <v-icon size="small" color="primary">mdi-music-note</v-icon>
                                 <span class="text-body-2 font-weight-medium text-no-wrap">Tema das músicas</span>
                                 <v-spacer></v-spacer>
-                                <v-chip size="small" :color="programStore.currentProgram.presetId ? 'deep-purple' : 'grey'"
-                                    variant="tonal" class="cursor-pointer text-truncate" style="max-width: 60%;"
+                                <v-chip size="small" :color="programStore.currentProgram.presetId ? 'deep-purple' : undefined"
+                                    variant="tonal" class="cursor-pointer text-truncate theme-field" style="max-width: 60%;"
                                     append-icon="mdi-chevron-down" @click="openProgramPresetPicker('song')"
                                     title="Vale para as músicas sem tema próprio (o tema fixado na música e o automático por tag vêm antes)">
                                     {{ presetName(programStore.currentProgram.presetId) || 'Nenhum' }}
@@ -540,8 +540,8 @@ onMounted(async () => {
                                 <v-icon size="small" color="teal-darken-1">mdi-book-open-page-variant</v-icon>
                                 <span class="text-body-2 font-weight-medium text-no-wrap">Tema da Bíblia</span>
                                 <v-spacer></v-spacer>
-                                <v-chip size="small" :color="programStore.currentProgram.biblePresetId ? 'deep-purple' : 'grey'"
-                                    variant="tonal" class="cursor-pointer text-truncate" style="max-width: 60%;"
+                                <v-chip size="small" :color="programStore.currentProgram.biblePresetId ? 'deep-purple' : undefined"
+                                    variant="tonal" class="cursor-pointer text-truncate theme-field" style="max-width: 60%;"
                                     append-icon="mdi-chevron-down" @click="openProgramPresetPicker('bible')"
                                     title="Vale para as passagens bíblicas sem tema próprio">
                                     {{ presetName(programStore.currentProgram.biblePresetId) || 'Nenhum' }}
@@ -812,6 +812,11 @@ onMounted(async () => {
 .program-item.dragging {
     opacity: 0.6;
     background-color: rgba(var(--v-theme-primary), 0.08);
+}
+
+/* Escolha do tema: com contorno e texto na cor do cartão, para não ficar apagada (o cinza sumia). */
+.theme-field {
+    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
 }
 
 .drag-handle {
